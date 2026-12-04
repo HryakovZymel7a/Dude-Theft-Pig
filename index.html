@@ -131,10 +131,10 @@
     /* Virtual Joystick (Bottom Left) */
     #joystick-zone {
       position: absolute;
-      left: max(18px, env(safe-area-inset-left));
-      bottom: max(18px, env(safe-area-inset-bottom));
-      width: 144px;
-      height: 144px;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 156px;
+      height: 156px;
       pointer-events: auto;
       touch-action: none;
       display: flex;
@@ -146,24 +146,26 @@
       width: 126px;
       height: 126px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(15, 23, 42, 0.38) 100%);
-      border: 3px solid rgba(255, 255, 255, 0.38);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 0 12px rgba(255, 255, 255, 0.12);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(15, 23, 42, 0.4) 100%);
+      border: 3px solid rgba(255, 255, 255, 0.42);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 0 12px rgba(255, 255, 255, 0.14);
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
+      pointer-events: none;
     }
 
     #joystick-knob {
       width: 54px;
       height: 54px;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), rgba(255, 160, 190, 0.85));
-      border: 3px solid rgba(255, 255, 255, 0.9);
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.9), rgba(255, 160, 190, 0.9));
+      border: 3px solid rgba(255, 255, 255, 0.95);
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
       transform: translate3d(0px, 0px, 0px);
       will-change: transform;
+      pointer-events: none;
     }
 
     /* Action Buttons (Bottom Right) */
@@ -180,10 +182,10 @@
 
     .action-btn {
       position: relative;
-      width: 82px;
-      height: 82px;
+      width: 84px;
+      height: 84px;
       border-radius: 50%;
-      border: 3px solid rgba(255, 255, 255, 0.75);
+      border: 3px solid rgba(255, 255, 255, 0.78);
       color: #fff;
       font-weight: 900;
       display: flex;
@@ -207,12 +209,14 @@
       font-size: 24px;
       line-height: 1;
       filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
+      pointer-events: none;
     }
 
     .action-btn .btn-label {
       font-size: 11px;
       letter-spacing: 0.4px;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
     }
 
     #btn-jump {
@@ -221,8 +225,8 @@
     }
 
     #btn-ram {
-      width: 90px;
-      height: 90px;
+      width: 92px;
+      height: 92px;
       background: linear-gradient(145deg, #f97316, #dc2626);
     }
 
@@ -261,10 +265,10 @@
     /* Small screens adjustment */
     @media (max-width: 420px) {
       #joystick-zone {
-        width: 128px;
-        height: 128px;
-        left: 12px;
-        bottom: 14px;
+        width: 138px;
+        height: 138px;
+        left: 10px;
+        bottom: 12px;
       }
       #joystick-base {
         width: 114px;
@@ -280,12 +284,12 @@
         gap: 10px;
       }
       .action-btn {
-        width: 74px;
-        height: 74px;
+        width: 76px;
+        height: 76px;
       }
       #btn-ram {
-        width: 82px;
-        height: 82px;
+        width: 84px;
+        height: 84px;
       }
     }
   </style>
@@ -373,7 +377,18 @@
       if (!ctx) return;
       const now = ctx.currentTime;
 
-      if (type === 'jump') {
+      if (type === 'step') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(95 + Math.random() * 25, now);
+        osc.frequency.exponentialRampToValueAtTime(42, now + 0.045);
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      } else if (type === 'jump') {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'triangle';
@@ -385,7 +400,6 @@
         osc.start(now);
         osc.stop(now + 0.19);
       } else if (type === 'ram') {
-        // Funny boar snort + whoosh
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sawtooth';
@@ -408,7 +422,6 @@
         osc.start(now);
         osc.stop(now + 0.11);
       } else if (type === 'boom') {
-        // Noise burst + sub bass drop
         const bufferSize = ctx.sampleRate * 0.45;
         const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -533,11 +546,9 @@
       const g = c.getContext('2d');
       g.fillStyle = '#5ec44d';
       g.fillRect(0, 0, 256, 256);
-      // Subtle low-poly tile squares
       g.fillStyle = '#55b845';
       g.fillRect(0, 0, 128, 128);
       g.fillRect(128, 128, 128, 128);
-      // Light grass tufts
       g.fillStyle = '#6fd35c';
       for (let i = 0; i < 40; i++) {
         const x = (i * 53) % 248;
@@ -558,18 +569,15 @@
       const g = c.getContext('2d');
       g.fillStyle = '#c98a4b';
       g.fillRect(0, 0, 128, 128);
-      // Plank lines
       g.fillStyle = '#9c622b';
       g.fillRect(0, 40, 128, 4);
       g.fillRect(0, 84, 128, 4);
-      // Diagonal brace
       g.strokeStyle = '#a86b32';
       g.lineWidth = 14;
       g.beginPath();
       g.moveTo(14, 14);
       g.lineTo(114, 114);
       g.stroke();
-      // Outer wooden frame
       g.strokeStyle = '#8b5322';
       g.lineWidth = 16;
       g.strokeRect(4, 4, 120, 120);
@@ -585,7 +593,6 @@
       const g = c.getContext('2d');
       g.fillStyle = '#facc15';
       g.fillRect(0, 0, 128, 128);
-      // Black hazard chevrons
       g.fillStyle = '#1e293b';
       for (let y = -128; y < 256; y += 32) {
         g.beginPath();
@@ -625,16 +632,16 @@
     const matProp = new CANNON.Material('prop');
 
     world.addContactMaterial(new CANNON.ContactMaterial(matGround, matPig, {
-      friction: 0.05,
-      restitution: 0.05
+      friction: 0.02,
+      restitution: 0.02
     }));
     world.addContactMaterial(new CANNON.ContactMaterial(matGround, matProp, {
       friction: 0.5,
       restitution: 0.25
     }));
     world.addContactMaterial(new CANNON.ContactMaterial(matPig, matProp, {
-      friction: 0.25,
-      restitution: 0.45
+      friction: 0.2,
+      restitution: 0.4
     }));
     world.addContactMaterial(new CANNON.ContactMaterial(matProp, matProp, {
       friction: 0.4,
@@ -646,7 +653,7 @@
     // =========================================================================
     const MAP_HALF = 56;
 
-    // Ground plane (Visual + Physics)
+    // Ground plane (Visual) + Thick Box Collider (100% compatible with SAPBroadphase & raycast!)
     const groundMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(MAP_HALF * 2.4, MAP_HALF * 2.4),
       new THREE.MeshLambertMaterial({ map: grassTex })
@@ -658,9 +665,9 @@
     const groundBody = new CANNON.Body({
       mass: 0,
       material: matGround,
-      shape: new CANNON.Plane()
+      shape: new CANNON.Box(new CANNON.Vec3(MAP_HALF * 1.4, 2, MAP_HALF * 1.4)),
+      position: new CANNON.Vec3(0, -2, 0)
     });
-    groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(groundBody);
 
     // Invisible boundary walls so pig never escapes the map
@@ -685,13 +692,11 @@
       const lineMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
       const yellowLineMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
 
-      // Main N-S road
       const roadNS = new THREE.Mesh(new THREE.BoxGeometry(10, 0.06, 108), roadMat);
       roadNS.position.set(0, 0.03, 0);
       roadNS.receiveShadow = true;
       scene.add(roadNS);
 
-      // Sidewalks along N-S road
       const sideNS1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 108), curbMat);
       sideNS1.position.set(-5.7, 0.05, 0);
       sideNS1.receiveShadow = true;
@@ -701,13 +706,11 @@
       sideNS2.position.x = 5.7;
       scene.add(sideNS2);
 
-      // Cross E-W road
       const roadEW = new THREE.Mesh(new THREE.BoxGeometry(108, 0.055, 10), roadMat);
       roadEW.position.set(0, 0.028, 0);
       roadEW.receiveShadow = true;
       scene.add(roadEW);
 
-      // Dashed white center markings N-S
       const dashGeoNS = new THREE.BoxGeometry(0.28, 0.07, 2.8);
       for (let z = -48; z <= 48; z += 6) {
         if (Math.abs(z) < 7) continue;
@@ -717,7 +720,6 @@
         scene.add(dash);
       }
 
-      // Dashed yellow center markings E-W
       const dashGeoEW = new THREE.BoxGeometry(2.8, 0.07, 0.28);
       for (let x = -48; x <= 48; x += 6) {
         if (Math.abs(x) < 7) continue;
@@ -727,7 +729,6 @@
         scene.add(dash);
       }
 
-      // Crosswalk zebra stripes at center intersection
       const stripeGeo = new THREE.BoxGeometry(0.65, 0.072, 2.2);
       for (let i = -3.6; i <= 3.6; i += 1.44) {
         const s1 = new THREE.Mesh(stripeGeo, lineMat);
@@ -752,14 +753,12 @@
       const winMat = new THREE.MeshLambertMaterial({ color: 0xbae6fd });
       const frameMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 
-      // Main wall block
       const walls = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), wallMat);
       walls.position.y = height / 2;
       walls.castShadow = true;
       walls.receiveShadow = true;
       group.add(walls);
 
-      // Pitched triangular prism roof (using 4-sided cone rotated or prism)
       const roofHeight = Math.max(2.2, width * 0.36);
       const roofGeo = new THREE.ConeGeometry(Math.max(width, depth) * 0.78, roofHeight, 4);
       const roof = new THREE.Mesh(roofGeo, roofMat);
@@ -770,16 +769,13 @@
       roof.receiveShadow = true;
       group.add(roof);
 
-      // Door on +Z face
       const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.5, 0.16), doorMat);
       door.position.set(0, 1.25, depth / 2 + 0.04);
       group.add(door);
 
-      // Windows on +Z and side faces
       const winGeo = new THREE.BoxGeometry(1.4, 1.3, 0.14);
       const winFrameGeo = new THREE.BoxGeometry(1.62, 1.52, 0.1);
-      const winOffsets = [-width * 0.28, width * 0.28];
-      for (const wx of winOffsets) {
+      for (const wx of [-width * 0.28, width * 0.28]) {
         const frame = new THREE.Mesh(winFrameGeo, frameMat);
         frame.position.set(wx, height * 0.62, depth / 2 + 0.02);
         group.add(frame);
@@ -788,7 +784,6 @@
         group.add(win);
       }
 
-      // Chimney
       const chimney = new THREE.Mesh(
         new THREE.BoxGeometry(1.0, 2.2, 1.0),
         new THREE.MeshLambertMaterial({ color: 0x991b1b })
@@ -799,7 +794,6 @@
 
       scene.add(group);
 
-      // Static physics box collider
       const body = new CANNON.Body({
         mass: 0,
         material: matGround,
@@ -810,13 +804,13 @@
       world.addBody(body);
     }
 
-    buildHouse(-18, -19, 0, 9, 5.2, 7.5, 0xfef08a, 0xef4444);        // Sunny Yellow + Red roof
-    buildHouse(19, -18, 0, 8.5, 5.8, 7.5, 0x93c5fd, 0x1d4ed8);       // Sky Blue + Royal roof
-    buildHouse(-20, 19, Math.PI, 10, 5.0, 8.0, 0xfca5a5, 0x7c2d12); // Coral + Brown roof
-    buildHouse(19, 20, Math.PI, 8.5, 6.2, 7.5, 0x86efac, 0x15803d); // Mint Green + Forest roof
-    buildHouse(-32, -2, Math.PI / 2, 8.0, 4.8, 7.0, 0xfdba74, 0x9a3412); // Orange cottage
+    buildHouse(-18, -19, 0, 9, 5.2, 7.5, 0xfef08a, 0xef4444);
+    buildHouse(19, -18, 0, 8.5, 5.8, 7.5, 0x93c5fd, 0x1d4ed8);
+    buildHouse(-20, 19, Math.PI, 10, 5.0, 8.0, 0xfca5a5, 0x7c2d12);
+    buildHouse(19, 20, Math.PI, 8.5, 6.2, 7.5, 0x86efac, 0x15803d);
+    buildHouse(-32, -2, Math.PI / 2, 8.0, 4.8, 7.0, 0xfdba74, 0x9a3412);
 
-    // Decorative Low-Poly Trees & Perimeter Fence Posts
+    // Decorative Low-Poly Trees
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x784c24 });
     const leavesMat1 = new THREE.MeshLambertMaterial({ color: 0x22c55e });
     const leavesMat2 = new THREE.MeshLambertMaterial({ color: 0x16a34a });
@@ -860,7 +854,7 @@
       buildTree(tx, tz, ts);
     }
 
-    // Fluffy Low-Poly Clouds in the Sky
+    // Fluffy Low-Poly Clouds
     const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const clouds = [];
     for (let i = 0; i < 8; i++) {
@@ -874,13 +868,12 @@
       clouds.push(cg);
     }
 
-    // Two Stunt Ramps (Трамплины) — exact flush entry math!
+    // Two Stunt Ramps (Трамплины) — flush entry math
     function buildRamp(x, z, rotY, width = 4.6, length = 7.2, height = 2.4) {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
       group.rotation.y = rotY;
 
-      // Triangular prism visual geometry
       const shape = new THREE.Shape();
       shape.moveTo(0, 0);
       shape.lineTo(length, 0);
@@ -891,9 +884,6 @@
         depth: width,
         bevelEnabled: false
       });
-      // Center along width and align length with +Z (low end at z=0, high end at z=+length)
-      // Shape is in XY: x in [0, length], y in [0, height], extruded along +Z [0, width].
-      // Rotate Y by -PI/2 so shape +X maps to +Z, and +Z maps to -X; then shift X by +width/2.
       extrudeGeo.rotateY(-Math.PI / 2);
       extrudeGeo.translate(width / 2, 0, 0);
 
@@ -905,7 +895,6 @@
       rampMesh.receiveShadow = true;
       group.add(rampMesh);
 
-      // Crisp striped top surface plate on the slope
       const slopeLen = Math.hypot(length, height);
       const slopeAngle = Math.atan2(height, length);
       const topPlate = new THREE.Mesh(new THREE.PlaneGeometry(width, slopeLen), rampTopMat);
@@ -914,7 +903,6 @@
       topPlate.receiveShadow = true;
       group.add(topPlate);
 
-      // Side rails for Dude Theft Wars arcade look
       const railGeo = new THREE.BoxGeometry(0.18, 0.28, slopeLen);
       const railMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
       for (const sx of [-width / 2 + 0.09, width / 2 - 0.09]) {
@@ -927,7 +915,6 @@
 
       scene.add(group);
 
-      // Exact Cannon-es physics collider aligned flush with y=0 at entry
       const thickness = 0.45;
       const body = new CANNON.Body({
         mass: 0,
@@ -946,16 +933,13 @@
       localQuat.setFromEuler(-slopeAngle, 0, 0);
       body.addShape(slopeShape, localOffset, localQuat);
 
-      // Back vertical wall so objects can't slide under the high end
       const backShape = new CANNON.Box(new CANNON.Vec3(width / 2, height / 2, 0.25));
       body.addShape(backShape, new CANNON.Vec3(0, height / 2, length - 0.25));
 
       world.addBody(body);
     }
 
-    // Ramp 1: on the main road heading north
     buildRamp(0, -18, Math.PI, 4.6, 7.2, 2.35);
-    // Ramp 2: in the eastern plaza heading east-northeast toward barrels/crates
     buildRamp(14, 6, Math.PI * 0.25, 4.6, 7.4, 2.5);
 
     // =========================================================================
@@ -965,7 +949,6 @@
     const pendingExplosions = [];
     let barrelsRemaining = 6;
 
-    // Shared geometries & materials for performance
     const crateGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
     const crateMat = new THREE.MeshLambertMaterial({ map: crateTex });
 
@@ -1040,10 +1023,8 @@
       return g;
     }
 
-    // Exact 25 prop spawn definitions:
-    // 6 Red Barrels + 7 Wooden Crates + 6 Fence Sections + 6 Traffic Cones = 25 objects
+    // Exact 25 props: 6 Barrels + 7 Crates + 6 Fence Sections + 6 Traffic Cones
     const PROP_SPECS = [
-      // --- 6 Red Explosive Barrels ---
       { type: 'barrel', x: 7.5, y: 0.65, z: -7.5 },
       { type: 'barrel', x: 8.6, y: 0.65, z: -8.2 },
       { type: 'barrel', x: -8.5, y: 0.65, z: 7.5 },
@@ -1051,7 +1032,6 @@
       { type: 'barrel', x: -13.0, y: 0.65, z: -11.5 },
       { type: 'barrel', x: 1.5, y: 0.65, z: -27.5 },
 
-      // --- 7 Wooden Crates ---
       { type: 'crate', x: -7.5, y: 0.6, z: -8.0 },
       { type: 'crate', x: -8.8, y: 0.6, z: -8.0 },
       { type: 'crate', x: -8.15, y: 1.8, z: -8.0 },
@@ -1060,7 +1040,6 @@
       { type: 'crate', x: 9.15, y: 1.8, z: 8.1 },
       { type: 'crate', x: 20.0, y: 0.6, z: 10.6 },
 
-      // --- 6 Fence Sections ---
       { type: 'fence', x: -15.5, y: 0.6, z: -13.0, rotY: 0 },
       { type: 'fence', x: -18.2, y: 0.6, z: -13.0, rotY: 0 },
       { type: 'fence', x: 15.5, y: 0.6, z: -12.0, rotY: 0 },
@@ -1068,7 +1047,6 @@
       { type: 'fence', x: -14.0, y: 0.6, z: 12.5, rotY: 0.15 },
       { type: 'fence', x: 14.0, y: 0.6, z: 14.0, rotY: -0.2 },
 
-      // --- 6 Traffic Cones ---
       { type: 'cone', x: -3.6, y: 0.5, z: -8.5 },
       { type: 'cone', x: 3.6, y: 0.5, z: -8.5 },
       { type: 'cone', x: -3.6, y: 0.5, z: 8.5 },
@@ -1108,7 +1086,6 @@
           shape = new CANNON.Box(new CANNON.Vec3(1.2, 0.58, 0.12));
           mass = 2.4;
         } else {
-          // Red explosive barrel
           mesh = createBarrelMesh();
           shape = new CANNON.Cylinder(0.46, 0.46, 1.25, 10);
           mass = 4.5;
@@ -1139,7 +1116,6 @@
           scoredHit: false
         };
 
-        // Collision listener for barrel detonation & hit scoring
         body.addEventListener('collide', (e) => {
           if (prop.removed || prop.exploded) return;
           const other = e.body;
@@ -1151,7 +1127,6 @@
               addScore(prop.type === 'barrel' ? 50 : 15);
             }
             if (isRamming) {
-              // Massive comedic ram knockback!
               const dir = new CANNON.Vec3(
                 body.position.x - pigBody.position.x,
                 0,
@@ -1183,7 +1158,6 @@
             }
           }
 
-          // High-speed impact detonates red barrels
           if (prop.type === 'barrel' && impact > 6.8) {
             scheduleBarrelExplosion(prop, 0);
           }
@@ -1200,8 +1174,57 @@
     }
 
     // =========================================================================
-    // Explosion Visual Effects & Blast Physics (6-unit radius)
+    // Footstep Dust Particles & Explosion Visual Effects
     // =========================================================================
+    const dustParticles = [];
+    const dustGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+
+    function spawnFootDust(x, y, z, scale = 1) {
+      if (dustParticles.length > 24) return;
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf1f5f9,
+        transparent: true,
+        opacity: 0.65
+      });
+      const mesh = new THREE.Mesh(dustGeo, mat);
+      mesh.position.set(
+        x + (Math.random() - 0.5) * 0.35,
+        Math.max(0.12, y + 0.08),
+        z + (Math.random() - 0.5) * 0.35
+      );
+      mesh.scale.setScalar(scale * (0.7 + Math.random() * 0.5));
+      scene.add(mesh);
+      dustParticles.push({
+        mesh,
+        mat,
+        age: 0,
+        life: 0.38 + Math.random() * 0.15,
+        vx: (Math.random() - 0.5) * 1.1,
+        vy: 0.9 + Math.random() * 0.8,
+        vz: (Math.random() - 0.5) * 1.1
+      });
+    }
+
+    function updateDust(dt) {
+      for (let i = dustParticles.length - 1; i >= 0; i--) {
+        const d = dustParticles[i];
+        d.age += dt;
+        const t = d.age / d.life;
+        if (t >= 1) {
+          scene.remove(d.mesh);
+          d.mat.dispose();
+          dustParticles.splice(i, 1);
+          continue;
+        }
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        d.mesh.scale.addScalar(dt * 1.4);
+        d.mesh.rotation.y += dt * 3;
+        d.mat.opacity = 0.65 * (1 - t);
+      }
+    }
+
     const activeExplosions = [];
     const flashGeo = new THREE.SphereGeometry(1, 12, 10);
     const ringGeo = new THREE.RingGeometry(0.7, 1.0, 20);
@@ -1217,7 +1240,6 @@
       if (prop.removed) return;
       const pos = prop.body.position.clone();
 
-      // Remove barrel from scene & physics world
       prop.removed = true;
       scene.remove(prop.mesh);
       world.removeBody(prop.body);
@@ -1228,7 +1250,6 @@
       cameraShake = Math.max(cameraShake, 0.55);
       playSound('boom');
 
-      // Visual orange flash sphere + ring + flying cubes + temporary orange light
       const flashMat = new THREE.MeshBasicMaterial({
         color: 0xff7b00,
         transparent: true,
@@ -1300,10 +1321,8 @@
         sparks
       });
 
-      // Blast physics: launch everything within 6 units!
       const BLAST_RADIUS = 6.0;
 
-      // 1. Affect dynamic props
       for (const other of dynamicProps) {
         if (other.removed) continue;
         const delta = other.body.position.vsub(pos);
@@ -1330,19 +1349,18 @@
             other.scoredHit = true;
             addScore(20);
           }
-          // Chain reaction for nearby barrels!
           if (other.type === 'barrel' && !other.exploded && dist < 5.6) {
             scheduleBarrelExplosion(other, 0.14);
           }
         }
       }
 
-      // 2. Also give the pig a hilarious Goat-Simulator blast knockback if within 6 units
       const pigDelta = pigBody.position.vsub(pos);
       const pigDist = pigDelta.length();
       if (pigDist < BLAST_RADIUS && pigDist > 0.001) {
         const falloff = 1 - pigDist / BLAST_RADIUS;
         pigDelta.scale(1 / pigDist, pigDelta);
+        pigBody.wakeUp();
         pigBody.velocity.x += pigDelta.x * (10 + 14 * falloff);
         pigBody.velocity.y = Math.max(pigBody.velocity.y, 8 + 9 * falloff);
         pigBody.velocity.z += pigDelta.z * (10 + 14 * falloff);
@@ -1350,7 +1368,6 @@
     }
 
     function updateExplosions(dt) {
-      // Trigger queued explosions safely after world.step
       for (let i = pendingExplosions.length - 1; i >= 0; i--) {
         pendingExplosions[i].timer -= dt;
         if (pendingExplosions[i].timer <= 0) {
@@ -1359,7 +1376,6 @@
         }
       }
 
-      // Animate active flashes & sparks
       for (let i = activeExplosions.length - 1; i >= 0; i--) {
         const ex = activeExplosions[i];
         ex.age += dt;
@@ -1411,28 +1427,54 @@
       mass: 6.5,
       material: matPig,
       shape: new CANNON.Sphere(PIG_RADIUS),
-      position: new CANNON.Vec3(0, 2.0, 2.0),
-      linearDamping: 0.15
+      position: new CANNON.Vec3(0, 1.4, 2.0),
+      linearDamping: 0.08
     });
     pigBody.fixedRotation = true;
     pigBody.updateMassProperties();
     pigBody.allowSleep = false;
     world.addBody(pigBody);
 
-    // Hierarchy: pigRoot (world position & facing yaw) -> pigWaddle (run wobble / ram pitch) -> modelPivot
+    // Hierarchy: pigRoot (world pos & yaw) -> pigWaddle (walk bounce, waddle, pitch, squash) -> modelPivot
     const pigRoot = new THREE.Group();
     const pigWaddle = new THREE.Group();
     pigRoot.add(pigWaddle);
     scene.add(pigRoot);
 
-    let pigYaw = Math.PI; // Start facing north along the road (-Z)
+    let pigYaw = Math.PI;
     let mixer = null;
     let idleAction = null;
+    let walkAction = null;
     let jumpAction = null;
-    let currentAnimState = 'idle'; // 'idle' | 'jump'
+    let currentAnimState = 'idle'; // 'idle' | 'walk' | 'jump'
     let fallbackPigParts = null;
 
-    // Fallback: Funny Low-Poly Pink Boar built from cubes (exact height 1.2 units, feet at y=0)
+    // Bulletproof Animation State Switcher (supports Idle, Walk/Run, and Jump!)
+    function switchAnim(newState) {
+      if (!mixer) return;
+      const actions = { idle: idleAction, walk: walkAction, jump: jumpAction };
+      // If model has no dedicated walk clip, fall back to idle (accelerated + procedural trot)
+      const resolvedState = (newState === 'walk' && !walkAction) ? 'idle' : newState;
+      if (currentAnimState === resolvedState) return;
+
+      const nextAction = actions[resolvedState] || idleAction;
+      const prevAction = actions[currentAnimState];
+      currentAnimState = resolvedState;
+
+      if (!nextAction || nextAction === prevAction) return;
+
+      nextAction.reset();
+      nextAction.enabled = true;
+      nextAction.setEffectiveTimeScale(1);
+      nextAction.setEffectiveWeight(1);
+      if (prevAction) {
+        const fadeDur = resolvedState === 'jump' ? 0.08 : 0.16;
+        nextAction.crossFadeFrom(prevAction, fadeDur, false);
+      }
+      nextAction.play();
+    }
+
+    // Fallback: Funny Low-Poly Pink Boar with full animated 4-leg walk cycle
     function buildFallbackLowPolyPig() {
       const pig = new THREE.Group();
 
@@ -1442,69 +1484,75 @@
       const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
       const hoofMat = new THREE.MeshLambertMaterial({ color: 0x4b3621 });
 
-      // Body (chubby box)
+      // Body
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.72, 1.32), pinkMat);
       body.position.set(0, 0.68, 0);
       body.castShadow = true;
       body.receiveShadow = true;
       pig.add(body);
 
-      // Head
+      // Head Group (for bobbing while walking)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.84, 0.72);
+      pig.add(headGroup);
+
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.62, 0.62), pinkMat);
-      head.position.set(0, 0.84, 0.78);
+      head.position.set(0, 0, 0.06);
       head.castShadow = true;
-      pig.add(head);
+      headGroup.add(head);
 
-      // Snout
       const snout = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 0.22), snoutMat);
-      snout.position.set(0, 0.74, 1.15);
+      snout.position.set(0, -0.1, 0.43);
       snout.castShadow = true;
-      pig.add(snout);
+      headGroup.add(snout);
 
-      // Nostrils
       for (const nx of [-0.09, 0.09]) {
         const nos = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), darkMat);
-        nos.position.set(nx, 0.75, 1.26);
-        pig.add(nos);
+        nos.position.set(nx, -0.09, 0.54);
+        headGroup.add(nos);
       }
 
-      // Funny little tusks
       for (const tx of [-0.19, 0.19]) {
         const tusk = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.07), whiteMat);
-        tusk.position.set(tx, 0.68, 1.16);
+        tusk.position.set(tx, -0.16, 0.44);
         tusk.rotation.x = 0.4;
         tusk.rotation.z = tx > 0 ? -0.35 : 0.35;
-        pig.add(tusk);
+        headGroup.add(tusk);
       }
 
-      // Googly eyes
       for (const ex of [-0.2, 0.2]) {
         const eyeW = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), whiteMat);
-        eyeW.position.set(ex, 0.96, 1.09);
+        eyeW.position.set(ex, 0.12, 0.37);
         const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), darkMat);
-        pupil.position.set(ex + (ex > 0 ? 0.02 : -0.02), 0.96, 1.12);
-        pig.add(eyeW, pupil);
+        pupil.position.set(ex + (ex > 0 ? 0.02 : -0.02), 0.12, 0.40);
+        headGroup.add(eyeW, pupil);
       }
 
       // Floppy ears
       const ears = [];
       for (const side of [-1, 1]) {
+        const earPivot = new THREE.Group();
+        earPivot.position.set(side * 0.32, 0.28, 0.0);
         const ear = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.1), snoutMat);
-        ear.position.set(side * 0.36, 1.12, 0.72);
+        ear.position.set(side * 0.06, 0.0, 0);
         ear.rotation.z = -side * 0.35;
         ear.rotation.x = 0.25;
         ear.castShadow = true;
-        pig.add(ear);
-        ears.push(ear);
+        earPivot.add(ear);
+        headGroup.add(earPivot);
+        ears.push(earPivot);
       }
 
       // Curly tail
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.88, -0.66);
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.14), snoutMat);
-      tail.position.set(0, 0.88, -0.71);
+      tail.position.set(0, 0.02, -0.06);
       tail.rotation.x = -0.5;
-      pig.add(tail);
+      tailPivot.add(tail);
+      pig.add(tailPivot);
 
-      // 4 Stubby animated legs with hooves
+      // 4 Stubby animated legs with hooves: [FL, FR, BL, BR]
       const legs = [];
       const legCoords = [
         [-0.27, 0.42], [0.27, 0.42],
@@ -1523,7 +1571,6 @@
         legs.push(legPivot);
       }
 
-      // Auto-normalize fallback pig via Box3 to exact 1.2 height and centered feet at y = 0
       const pivot = new THREE.Group();
       pivot.add(pig);
       pivot.updateMatrixWorld(true);
@@ -1537,10 +1584,10 @@
       pivot.position.set(-center.x, -scaledBox.min.y, -center.z);
 
       pigWaddle.add(pivot);
-      fallbackPigParts = { legs, ears, tail };
+      fallbackPigParts = { body, headGroup, legs, ears, tailPivot };
     }
 
-    // Load ./models/pig.glb with automatic Box3 normalization (Armature scale 100.0 safe!)
+    // Load ./models/pig.glb with automatic Box3 normalization (Armature scale 100.0 safe)
     function loadPigModel() {
       const loader = new GLTFLoader();
 
@@ -1549,13 +1596,11 @@
         (gltf) => {
           const model = gltf.scene;
 
-          // Enable shadows and prevent SkinnedMesh frustum culling bugs (common with Armature scale 100)
           model.traverse((obj) => {
             if (obj.isMesh) {
               obj.castShadow = true;
               obj.receiveShadow = true;
               obj.frustumCulled = false;
-              // Keep materials light & bright for mobile
               if (obj.material) {
                 const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
                 for (const m of mats) {
@@ -1566,37 +1611,46 @@
             }
           });
 
-          // Setup AnimationMixer BEFORE Box3 measurement so skinned pose is accurate
           if (gltf.animations && gltf.animations.length > 0) {
             mixer = new THREE.AnimationMixer(model);
 
-            const findClip = (exactName, keyword) =>
-              gltf.animations.find((c) => c.name === exactName) ||
-              gltf.animations.find((c) => c.name.toLowerCase().includes(keyword));
+            const findClip = (exactNames, keywords) => {
+              for (const n of exactNames) {
+                const hit = gltf.animations.find((c) => c.name === n);
+                if (hit) return hit;
+              }
+              for (const kw of keywords) {
+                const hit = gltf.animations.find((c) => c.name.toLowerCase().includes(kw));
+                if (hit) return hit;
+              }
+              return null;
+            };
 
-            const idleClip = findClip('Armature|Idle', 'idle') || gltf.animations[0];
-            const jumpClip = findClip('Armature|Jump', 'jump');
+            const idleClip = findClip(['Armature|Idle', 'Idle'], ['idle']) || gltf.animations[0];
+            const walkClip = findClip(['Armature|Walk', 'Armature|Run', 'Walk', 'Run'], ['walk', 'run', 'trot', 'move']);
+            const jumpClip = findClip(['Armature|Jump', 'Jump'], ['jump', 'hop']);
 
             if (idleClip) {
               idleAction = mixer.clipAction(idleClip);
               idleAction.setLoop(THREE.LoopRepeat, Infinity);
               idleAction.play();
             }
-            if (jumpClip) {
+            if (walkClip && walkClip !== idleClip) {
+              walkAction = mixer.clipAction(walkClip);
+              walkAction.setLoop(THREE.LoopRepeat, Infinity);
+            }
+            if (jumpClip && jumpClip !== idleClip) {
               jumpAction = mixer.clipAction(jumpClip);
               jumpAction.setLoop(THREE.LoopOnce, 1);
               jumpAction.clampWhenFinished = true;
             }
-            // Evaluate pose once so skeleton bone matrices are bound properly
             mixer.update(0.016);
           }
 
-          // Wrap inside pivot (never overwrite Armature.scale directly to keep animations intact)
           const modelPivot = new THREE.Group();
           modelPivot.add(model);
           modelPivot.updateMatrixWorld(true);
 
-          // Update skeletons explicitly before Box3
           model.traverse((obj) => {
             if (obj.isSkinnedMesh && obj.skeleton) {
               obj.skeleton.update();
@@ -1606,14 +1660,12 @@
           let box = new THREE.Box3().setFromObject(model);
           let size = box.getSize(new THREE.Vector3());
 
-          // Safety check if SkinnedMesh bounding box was invalid
           if (!isFinite(size.y) || size.y < 0.0001) {
             buildFallbackLowPolyPig();
             showToast('Модель pig.glb повреждена — включён резервный хряк');
             return;
           }
 
-          // Align pig's longest horizontal axis along forward (+Z)
           if (size.x > size.z * 1.15) {
             model.rotation.y += Math.PI / 2;
             modelPivot.updateMatrixWorld(true);
@@ -1621,12 +1673,10 @@
             size = box.getSize(new THREE.Vector3());
           }
 
-          // Scale so pig height is EXACTLY 1.2 units
           const scaleFactor = PIG_TARGET_HEIGHT / size.y;
           modelPivot.scale.setScalar(scaleFactor);
           modelPivot.updateMatrixWorld(true);
 
-          // Recompute scaled Box3 and center X/Z with feet strictly at y = 0
           const scaledBox = new THREE.Box3().setFromObject(modelPivot);
           const center = scaledBox.getCenter(new THREE.Vector3());
           modelPivot.position.x -= center.x;
@@ -1634,11 +1684,11 @@
           modelPivot.position.y -= scaledBox.min.y;
 
           pigWaddle.add(modelPivot);
-          showToast('Модель models/pig.glb загружена! 🐷', 2800);
+          const animNote = walkAction ? 'Idle + Walk + Jump' : 'Idle + Jump + шаг';
+          showToast(`models/pig.glb загружена (${animNote}) 🐷`, 2800);
         },
         undefined,
         () => {
-          // Graceful fallback when pig.glb is missing or blocked on local file://
           buildFallbackLowPolyPig();
           showToast('pig.glb не найден — запущен low-poly хряк 🐷', 3500);
         }
@@ -1652,7 +1702,7 @@
     // =========================================================================
     const joyZone = document.getElementById('joystick-zone');
     const joyKnob = document.getElementById('joystick-knob');
-    const JOY_MAX_RADIUS = 42;
+    const JOY_MAX_RADIUS = 44;
 
     let joystickTouchId = null;
     let joyCenterX = 0;
@@ -1665,7 +1715,7 @@
     let lastCamTouchY = 0;
 
     let targetCamYaw = 0;
-    let targetCamPitch = 0.36; // ~20.6 degrees above horizon
+    let targetCamPitch = 0.36;
     let camYaw = 0;
     let camPitch = 0.36;
     const CAM_DIST = 7.4;
@@ -1677,10 +1727,17 @@
       joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0px)`;
     }
 
+    function resetJoystick() {
+      joystickTouchId = null;
+      joyInputX = 0;
+      joyInputY = 0;
+      updateJoystickVisual(0, 0);
+    }
+
     joyZone.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       ensureAudio();
-      if (joystickTouchId !== null) return;
       const t = e.changedTouches[0];
       joystickTouchId = t.identifier;
       const rect = joyZone.getBoundingClientRect();
@@ -1702,12 +1759,11 @@
       updateJoystickVisual(dx, dy);
     }
 
-    // Touch camera orbit on right half of canvas (supports full multitouch with joystick!)
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
       ensureAudio();
       for (const t of e.changedTouches) {
-        if (cameraTouchId === null && t.clientX >= window.innerWidth * 0.35) {
+        if (cameraTouchId === null && t.clientX >= window.innerWidth * 0.32) {
           cameraTouchId = t.identifier;
           lastCamTouchX = t.clientX;
           lastCamTouchY = t.clientY;
@@ -1739,10 +1795,7 @@
 
     function endTouchById(id) {
       if (id === joystickTouchId) {
-        joystickTouchId = null;
-        joyInputX = 0;
-        joyInputY = 0;
-        updateJoystickVisual(0, 0);
+        resetJoystick();
       }
       if (id === cameraTouchId) {
         cameraTouchId = null;
@@ -1751,12 +1804,20 @@
 
     window.addEventListener('touchend', (e) => {
       for (const t of e.changedTouches) endTouchById(t.identifier);
+      if (e.touches.length === 0) {
+        resetJoystick();
+        cameraTouchId = null;
+      }
     });
     window.addEventListener('touchcancel', (e) => {
       for (const t of e.changedTouches) endTouchById(t.identifier);
+      if (e.touches.length === 0) {
+        resetJoystick();
+        cameraTouchId = null;
+      }
     });
 
-    // Desktop Mouse & Keyboard support (bonus for easy PC testing)
+    // Desktop Mouse & Keyboard support
     let isMouseDragging = false;
     let lastMouseX = 0;
     let lastMouseY = 0;
@@ -1783,7 +1844,6 @@
     });
     window.addEventListener('mouseup', () => { isMouseDragging = false; });
 
-    // Mouse drag on joystick for desktop testing
     let isJoyMouse = false;
     joyZone.addEventListener('mousedown', (e) => {
       e.stopPropagation();
@@ -1800,9 +1860,7 @@
     window.addEventListener('mouseup', () => {
       if (isJoyMouse) {
         isJoyMouse = false;
-        joyInputX = 0;
-        joyInputY = 0;
-        updateJoystickVisual(0, 0);
+        resetJoystick();
       }
     });
 
@@ -1818,7 +1876,7 @@
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
     // =========================================================================
-    // Jump & Ram Mechanics
+    // Bulletproof Grounding, Jump & Ram Mechanics
     // =========================================================================
     const RAM_COOLDOWN = 1.5;
     let ramCooldownTimer = 0;
@@ -1826,46 +1884,56 @@
     let isRamming = false;
     let coyoteTimer = 0;
     let jumpCooldown = 0;
+    let pigHasGroundContact = false;
 
-    function isPigGrounded() {
-      const from = new CANNON.Vec3(pigBody.position.x, pigBody.position.y, pigBody.position.z);
-      const to = new CANNON.Vec3(pigBody.position.x, pigBody.position.y - (PIG_RADIUS + 0.24), pigBody.position.z);
-      let grounded = false;
-      world.raycastAll(from, to, { skipBackfaces: true }, (res) => {
-        if (res.body && res.body !== pigBody && res.hitNormalWorld.y > 0.35) {
-          grounded = true;
-        }
-      });
-      return grounded;
-    }
-
-    function playJumpAnim() {
-      if (jumpAction && currentAnimState !== 'jump') {
-        currentAnimState = 'jump';
-        jumpAction.reset();
-        jumpAction.timeScale = 1.15;
-        jumpAction.fadeIn(0.08).play();
-        if (idleAction) idleAction.fadeOut(0.08);
+    // 1. Check active physics contacts + 2. Multi-raycast + 3. Floor height guard
+    function checkPigGrounded() {
+      // Method A: Direct floor level (ground top surface is at y = 0)
+      if (pigBody.position.y <= PIG_RADIUS + 0.09 && pigBody.velocity.y <= 1.0) {
+        return true;
       }
-    }
 
-    function playIdleAnim() {
-      if (idleAction && currentAnimState !== 'idle') {
-        currentAnimState = 'idle';
-        idleAction.reset();
-        idleAction.fadeIn(0.14).play();
-        if (jumpAction) jumpAction.fadeOut(0.14);
+      // Method B: Active Cannon-es contact equations with upward-facing normal
+      for (let i = 0; i < world.contacts.length; i++) {
+        const c = world.contacts[i];
+        if (c.bi === pigBody && c.ni.y < -0.35) return true;
+        if (c.bj === pigBody && c.ni.y > 0.35) return true;
       }
+
+      // Method C: Raycast down against ramps, crates, fences, houses & box ground
+      const offsets = [
+        [0, 0],
+        [0.28, 0],
+        [-0.28, 0],
+        [0, 0.28],
+        [0, -0.28]
+      ];
+      for (const [ox, oz] of offsets) {
+        const from = new CANNON.Vec3(pigBody.position.x + ox, pigBody.position.y, pigBody.position.z + oz);
+        const to = new CANNON.Vec3(pigBody.position.x + ox, pigBody.position.y - (PIG_RADIUS + 0.22), pigBody.position.z + oz);
+        let hit = false;
+        world.raycastAll(from, to, { skipBackfaces: true }, (res) => {
+          if (res.body && res.body !== pigBody && res.hitNormalWorld.y > 0.35) {
+            hit = true;
+          }
+        });
+        if (hit) return true;
+      }
+
+      return false;
     }
 
     function triggerJump() {
       ensureAudio();
-      if (coyoteTimer > 0 && jumpCooldown <= 0) {
-        pigBody.velocity.y = 11.8;
+      if ((pigHasGroundContact || coyoteTimer > 0) && jumpCooldown <= 0) {
+        pigBody.wakeUp();
+        pigBody.velocity.y = 12.2;
         coyoteTimer = 0;
+        pigHasGroundContact = false;
         jumpCooldown = 0.22;
-        playJumpAnim();
+        switchAnim('jump');
         playSound('jump');
+        spawnFootDust(pigBody.position.x, pigBody.position.y - PIG_RADIUS, pigBody.position.z, 1.4);
       }
     }
 
@@ -1877,24 +1945,27 @@
       ramActiveTimer = 0.36;
       isRamming = true;
 
-      // Dash direction: current pig facing direction
+      pigBody.wakeUp();
       const dirX = Math.sin(pigYaw);
       const dirZ = Math.cos(pigYaw);
       pigBody.velocity.x = dirX * 22.5;
       pigBody.velocity.z = dirZ * 22.5;
-      if (coyoteTimer > 0) {
+      if (pigHasGroundContact || coyoteTimer > 0) {
         pigBody.velocity.y = Math.max(pigBody.velocity.y, 4.2);
       }
 
       cameraShake = Math.max(cameraShake, 0.16);
       playSound('ram');
+      spawnFootDust(pigBody.position.x, pigBody.position.y - PIG_RADIUS, pigBody.position.z, 1.7);
     }
 
-    // Bind Jump & Ram buttons for both Touch (multitouch-safe) and Pointer/Mouse
+    // Bind Jump & Ram buttons cleanly (prevents synthetic mousedown double-fire after touchstart)
     function bindActionButton(el, fn) {
+      let lastTouch = 0;
       el.addEventListener('touchstart', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        lastTouch = performance.now();
         el.classList.add('pressed');
         fn();
       }, { passive: false });
@@ -1905,6 +1976,7 @@
       el.addEventListener('touchcancel', () => el.classList.remove('pressed'));
       el.addEventListener('mousedown', (e) => {
         e.stopPropagation();
+        if (performance.now() - lastTouch < 400) return;
         el.classList.add('pressed');
         fn();
       });
@@ -1918,28 +1990,29 @@
     btnReset.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       ensureAudio();
-      pigBody.position.set(0, 2.0, 2.0);
+      pigBody.wakeUp();
+      pigBody.position.set(0, 1.4, 2.0);
       pigBody.velocity.set(0, 0, 0);
       pigYaw = Math.PI;
       targetCamYaw = 0;
       chaosScore = 0;
       scoreEl.textContent = '0';
+      switchAnim('idle');
       spawnAllProps();
       showToast('Карта и все 25 объектов восстановлены! 🔄', 2200);
     });
 
-    // Spawn all 25 objects initially
     spawnAllProps();
 
     // =========================================================================
     // Main Game Loop
     // =========================================================================
     const clock = new THREE.Clock();
-    let waddlePhase = 0;
+    let walkPhase = 0;
+    let prevStepCycle = 0;
     const camLookTarget = new THREE.Vector3();
 
     function updateRamSweep() {
-      // Extra proximity ram punch right in front of the boar so light/angled objects always fly
       const frontX = pigBody.position.x + Math.sin(pigYaw) * 0.85;
       const frontY = pigBody.position.y + 0.15;
       const frontZ = pigBody.position.z + Math.cos(pigYaw) * 0.85;
@@ -1950,7 +2023,7 @@
         const dy = prop.body.position.y - frontY;
         const dz = prop.body.position.z - frontZ;
         const distSq = dx * dx + dy * dy + dz * dz;
-        if (distSq < 2.25) { // 1.5 unit radius
+        if (distSq < 2.25) {
           prop.body.wakeUp();
           const fX = Math.sin(pigYaw);
           const fZ = Math.cos(pigYaw);
@@ -1974,8 +2047,9 @@
       requestAnimationFrame(animate);
 
       const dt = Math.min(clock.getDelta(), 0.05);
+      const nowSec = performance.now() * 0.001;
 
-      // 1. Cooldowns & Grounding
+      // 1. Cooldowns
       if (jumpCooldown > 0) jumpCooldown -= dt;
 
       if (ramCooldownTimer > 0) {
@@ -1997,13 +2071,6 @@
         }
       }
 
-      const grounded = isPigGrounded();
-      if (grounded) {
-        coyoteTimer = 0.13;
-      } else {
-        coyoteTimer = Math.max(0, coyoteTimer - dt);
-      }
-
       // 2. Movement Input (Joystick + Keyboard) relative to Camera Look Direction
       let inX = joyInputX;
       let inY = joyInputY;
@@ -2013,15 +2080,15 @@
       if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
 
-      const inputMag = Math.min(1, Math.hypot(inX, inY));
+      const rawMag = Math.hypot(inX, inY);
+      const inputMag = Math.min(1, rawMag);
       let worldMoveX = 0;
       let worldMoveZ = 0;
 
       if (inputMag > 0.06) {
-        const normX = inX / Math.max(1, Math.hypot(inX, inY));
-        const normY = inY / Math.max(1, Math.hypot(inX, inY));
+        const normX = inX / Math.max(1, rawMag);
+        const normY = inY / Math.max(1, rawMag);
 
-        // Camera forward & right projected onto XZ plane
         const forwardX = -Math.sin(camYaw);
         const forwardZ = -Math.cos(camYaw);
         const rightX = Math.cos(camYaw);
@@ -2033,23 +2100,22 @@
         worldMoveX = forwardX * moveForward + rightX * moveRight;
         worldMoveZ = forwardZ * moveForward + rightZ * moveRight;
 
-        // Smoothly rotate pig toward movement direction (+Z local forward)
         const desiredYaw = Math.atan2(worldMoveX, worldMoveZ);
         const diff = ((desiredYaw - pigYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        pigYaw += diff * Math.min(1, dt * 13);
+        pigYaw += diff * Math.min(1, dt * 14);
       }
 
-      // Apply horizontal velocity (preserve burst momentum during Ram!)
+      // Always keep pig awake & apply responsive horizontal movement
+      pigBody.wakeUp();
       if (!isRamming) {
-        const maxSpeed = 10.2;
+        const maxSpeed = 10.6;
         const targetVx = worldMoveX * maxSpeed;
         const targetVz = worldMoveZ * maxSpeed;
-        const accel = grounded ? 14 : 5.5;
+        const accel = pigHasGroundContact ? 16 : 6.5;
         const blend = Math.min(1, dt * accel);
         pigBody.velocity.x += (targetVx - pigBody.velocity.x) * blend;
         pigBody.velocity.z += (targetVz - pigBody.velocity.z) * blend;
       } else {
-        // Slight steering during ram
         pigBody.velocity.x += worldMoveX * dt * 12;
         pigBody.velocity.z += worldMoveZ * dt * 12;
       }
@@ -2057,8 +2123,23 @@
       // 3. Step Physics World
       world.step(1 / 60, dt, 3);
 
-      // Process explosions safely after physics step
+      // Keep pig safely above floor level
+      if (pigBody.position.y < PIG_RADIUS - 0.05) {
+        pigBody.position.y = PIG_RADIUS;
+        if (pigBody.velocity.y < 0) pigBody.velocity.y = 0;
+      }
+
+      // Update grounding AFTER physics step so world.contacts is fresh!
+      pigHasGroundContact = checkPigGrounded();
+      if (pigHasGroundContact) {
+        coyoteTimer = 0.14;
+      } else {
+        coyoteTimer = Math.max(0, coyoteTimer - dt);
+      }
+
+      // Process explosions & dust particles
       updateExplosions(dt);
+      updateDust(dt);
 
       // Sync all 25 interactive physics objects
       for (const prop of dynamicProps) {
@@ -2067,7 +2148,7 @@
         prop.mesh.quaternion.copy(prop.body.quaternion);
       }
 
-      // 4. Sync Pig Visuals & Animations
+      // 4. Sync Pig Visuals & Full Walking / Idle / Jump Animations
       pigRoot.position.set(
         pigBody.position.x,
         pigBody.position.y - PIG_RADIUS,
@@ -2076,49 +2157,120 @@
       pigRoot.rotation.y = pigYaw;
 
       const horizSpeed = Math.hypot(pigBody.velocity.x, pigBody.velocity.z);
-      const speedRatio = Math.min(1.6, horizSpeed / 9.5);
+      const isWalking = pigHasGroundContact && (horizSpeed > 0.45 || inputMag > 0.12);
+      const speedRatio = Math.min(1.5, Math.max(horizSpeed / 9.2, inputMag));
 
-      // Switch Idle / Jump animations
-      if (!grounded && pigBody.velocity.y > 1.2) {
-        playJumpAnim();
-      } else if (grounded && currentAnimState === 'jump' && jumpCooldown <= 0.05) {
-        playIdleAnim();
+      // GLTF Animation state transitions
+      if (!pigHasGroundContact && pigBody.velocity.y > 1.5) {
+        switchAnim('jump');
+      } else if (pigHasGroundContact && jumpCooldown <= 0.05) {
+        if (isWalking) {
+          switchAnim('walk');
+        } else {
+          switchAnim('idle');
+        }
       }
 
-      // Update GLTF AnimationMixer
       if (mixer) {
-        if (idleAction && currentAnimState === 'idle') {
-          // Speed up Armature|Idle during running!
-          idleAction.timeScale = 1.0 + speedRatio * 2.1;
+        if (currentAnimState === 'walk' && walkAction) {
+          walkAction.timeScale = 0.85 + speedRatio * 1.15;
+        } else if (currentAnimState === 'idle' && idleAction) {
+          // Speed up Armature|Idle while running if no dedicated Walk clip exists
+          idleAction.timeScale = isWalking ? (1.2 + speedRatio * 2.2) : 1.0;
         }
         mixer.update(dt);
       }
 
-      // Funny side-to-side waddle when running + ram forward tilt
-      if (grounded && horizSpeed > 0.6) {
-        waddlePhase += dt * (11 + speedRatio * 7);
-        const wobbleAmp = Math.min(1, speedRatio) * 0.14;
-        pigWaddle.rotation.z = Math.sin(waddlePhase) * wobbleAmp;
-        pigWaddle.position.y = Math.abs(Math.sin(waddlePhase)) * 0.07 * Math.min(1, speedRatio);
+      // Expressive Procedural Walking / Trotting Animation (works for BOTH pig.glb and fallback!)
+      if (isWalking) {
+        walkPhase += dt * (11.5 + speedRatio * 7.5);
+        const amp = Math.min(1, speedRatio);
+
+        // Rhythmic trotting bounce + comical side-to-side waddle + slight stride bob
+        const bounce = Math.abs(Math.sin(walkPhase));
+        pigWaddle.position.y = bounce * 0.11 * amp;
+        pigWaddle.rotation.z = Math.sin(walkPhase) * 0.15 * amp;
+
+        // Subtle squash-and-stretch on each step
+        const stretch = 1 + (bounce - 0.5) * 0.08 * amp;
+        const squash = 1 - (bounce - 0.5) * 0.05 * amp;
+        pigWaddle.scale.set(squash, stretch, squash);
+
+        // Footstep dust & soft trot sound every half-cycle
+        const stepCycle = Math.floor(walkPhase / Math.PI);
+        if (stepCycle !== prevStepCycle) {
+          prevStepCycle = stepCycle;
+          const backX = pigBody.position.x - Math.sin(pigYaw) * 0.35;
+          const backZ = pigBody.position.z - Math.cos(pigYaw) * 0.35;
+          spawnFootDust(backX, pigBody.position.y - PIG_RADIUS, backZ, 0.75 + amp * 0.4);
+          if (horizSpeed > 2.2) playSound('step');
+        }
       } else {
-        pigWaddle.rotation.z *= Math.max(0, 1 - dt * 10);
-        pigWaddle.position.y *= Math.max(0, 1 - dt * 10);
+        // Smoothly settle back to neutral stance when idle or mid-air
+        pigWaddle.rotation.z *= Math.max(0, 1 - dt * 11);
+        pigWaddle.position.y *= Math.max(0, 1 - dt * 11);
+
+        // Subtle idle breathing when standing still
+        const breath = pigHasGroundContact ? Math.sin(nowSec * 3.2) * 0.025 : 0;
+        pigWaddle.scale.x += ((1 - breath * 0.5) - pigWaddle.scale.x) * Math.min(1, dt * 10);
+        pigWaddle.scale.y += ((1 + breath) - pigWaddle.scale.y) * Math.min(1, dt * 10);
+        pigWaddle.scale.z += ((1 - breath * 0.5) - pigWaddle.scale.z) * Math.min(1, dt * 10);
       }
 
-      const targetPitchTilt = isRamming ? 0.24 : (!grounded ? THREE.MathUtils.clamp(-pigBody.velocity.y * 0.028, -0.26, 0.24) : 0);
-      pigWaddle.rotation.x += (targetPitchTilt - pigWaddle.rotation.x) * Math.min(1, dt * 12);
+      // Forward pitch tilt for Ram, Walk stride lean, or Jump arc
+      let targetPitch = 0;
+      if (isRamming) {
+        targetPitch = 0.26;
+      } else if (!pigHasGroundContact) {
+        targetPitch = THREE.MathUtils.clamp(-pigBody.velocity.y * 0.03, -0.28, 0.26);
+      } else if (isWalking) {
+        targetPitch = 0.05 + Math.cos(walkPhase * 2) * 0.045 * Math.min(1, speedRatio);
+      }
+      pigWaddle.rotation.x += (targetPitch - pigWaddle.rotation.x) * Math.min(1, dt * 13);
 
-      // Animate fallback low-poly pig legs, ears & tail if using fallback
+      // Animate Fallback Low-Poly Boar's 4 legs, head, ears & tail!
       if (fallbackPigParts) {
-        const swing = grounded && horizSpeed > 0.5 ? Math.sin(waddlePhase) * 0.55 * Math.min(1, speedRatio) : 0;
-        fallbackPigParts.legs[0].rotation.x = swing;
-        fallbackPigParts.legs[1].rotation.x = -swing;
-        fallbackPigParts.legs[2].rotation.x = -swing;
-        fallbackPigParts.legs[3].rotation.x = swing;
-        fallbackPigParts.tail.rotation.z = Math.sin(performance.now() * 0.012) * 0.35;
+        const { legs, headGroup, ears, tailPivot } = fallbackPigParts;
+        if (!pigHasGroundContact) {
+          // Airborne jump pose: front legs reach forward, rear legs kick back
+          legs[0].rotation.x += (-0.65 - legs[0].rotation.x) * Math.min(1, dt * 12);
+          legs[1].rotation.x += (-0.55 - legs[1].rotation.x) * Math.min(1, dt * 12);
+          legs[2].rotation.x += (0.65 - legs[2].rotation.x) * Math.min(1, dt * 12);
+          legs[3].rotation.x += (0.55 - legs[3].rotation.x) * Math.min(1, dt * 12);
+          ears[0].rotation.z = -0.35;
+          ears[1].rotation.z = 0.35;
+        } else if (isWalking) {
+          // 4-legged diagonal trot cycle!
+          const swingAmp = 0.72 * Math.min(1, speedRatio);
+          const s1 = Math.sin(walkPhase) * swingAmp;
+          const s2 = -s1;
+          legs[0].rotation.x = s1; // Front-Left
+          legs[3].rotation.x = s1; // Back-Right
+          legs[1].rotation.x = s2; // Front-Right
+          legs[2].rotation.x = s2; // Back-Left
+
+          // Head bob & ear flop synced to walk
+          headGroup.rotation.x = Math.sin(walkPhase * 2) * 0.09 * Math.min(1, speedRatio);
+          headGroup.rotation.y = Math.cos(walkPhase) * 0.07 * Math.min(1, speedRatio);
+          const earFlop = Math.sin(walkPhase * 2) * 0.22 * Math.min(1, speedRatio);
+          ears[0].rotation.z = earFlop;
+          ears[1].rotation.z = -earFlop;
+        } else {
+          // Smooth return to standing pose
+          for (const leg of legs) {
+            leg.rotation.x *= Math.max(0, 1 - dt * 12);
+          }
+          headGroup.rotation.x *= Math.max(0, 1 - dt * 10);
+          headGroup.rotation.y = Math.sin(nowSec * 1.4) * 0.06;
+          ears[0].rotation.z *= Math.max(0, 1 - dt * 10);
+          ears[1].rotation.z *= Math.max(0, 1 - dt * 10);
+        }
+        // Happy curly tail wag (faster when moving!)
+        const tailFreq = isWalking ? 18 : 6;
+        tailPivot.rotation.z = Math.sin(nowSec * tailFreq) * (isWalking ? 0.55 : 0.28);
       }
 
-      // 5. Update DirectionalLight Shadow Frustum to Follow Player (Mobile Optimization)
+      // 5. Follow-Player DirectionalLight Shadow Box
       dirLight.position.set(
         pigBody.position.x + 16,
         pigBody.position.y + 26,
@@ -2130,13 +2282,12 @@
         pigBody.position.z
       );
 
-      // Slowly drift clouds
       for (const c of clouds) {
         c.position.x += dt * 0.8;
         if (c.position.x > 70) c.position.x = -70;
       }
 
-      // 6. Smooth 3rd-Person Orbit Camera (with ground clamp & impact shake)
+      // 6. Smooth 3rd-Person Orbit Camera
       camYaw += (targetCamYaw - camYaw) * Math.min(1, dt * 14);
       camPitch += (targetCamPitch - camPitch) * Math.min(1, dt * 14);
 
@@ -2179,7 +2330,6 @@
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 120));
 
-    // Start Game
     animate();
   </script>
 </body>
