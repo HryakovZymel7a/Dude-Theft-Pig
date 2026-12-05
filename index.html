@@ -1027,56 +1027,47 @@
       });
     }
 
-    function loadSmartCharacterTexture(url) {
+    // Load all 7 Kenney character textures with flipY = false & SRGBColorSpace
+    const CHARACTER_TEXTURE_URLS = [
+      './models/texture-a.png',
+      './models/texture-b.png',
+      './models/texture-c.png',
+      './models/texture-d.png',
+      './models/texture-e.png',
+      './models/texture-j.png',
+      './models/texture-l.png'
+    ];
+
+    function loadCharacterTextureStrict(url) {
       return new Promise((resolve) => {
         textureLoader.load(
           url,
           (tex) => {
+            tex.flipY = false;
             tex.colorSpace = THREE.SRGBColorSpace;
-            // Inspect PNG alpha/colors on a tiny canvas to detect Minecraft-style skin layout & flipY
-            try {
-              const img = tex.image;
-              if (img && img.width && img.height) {
-                const c = document.createElement('canvas');
-                c.width = img.width;
-                c.height = img.height;
-                const ctx = c.getContext('2d');
-                ctx.drawImage(img, 0, 0);
-                const data = ctx.getImageData(0, 0, c.width, c.height).data;
-                let topOpaque = 0;
-                let botOpaque = 0;
-                const halfH = Math.floor(c.height / 2);
-                for (let y = 0; y < c.height; y++) {
-                  for (let x = 0; x < c.width; x++) {
-                    const a = data[(y * c.width + x) * 4 + 3];
-                    if (a > 20) {
-                      if (y < halfH) topOpaque++;
-                      else botOpaque++;
-                    }
-                  }
-                }
-                // Standard Kenney Blocky Character skins have head/torso UVs in top half (requires flipY = true)
-                tex.flipY = topOpaque >= botOpaque;
-              } else {
-                tex.flipY = true;
-              }
-            } catch (_) {
-              tex.flipY = true;
-            }
             tex.needsUpdate = true;
-            resolve(tex);
+            resolve({ url, tex });
           },
           undefined,
-          () => resolve(null)
+          () => resolve({ url, tex: null })
         );
       });
     }
 
     const colormapPromise = loadKenneyTexture('./models/colormap.png');
-    const charTextureAPromise = loadSmartCharacterTexture('./models/texture-a.png');
-    const charTextureBPromise = loadSmartCharacterTexture('./models/texture-b.png').then(
-      (t) => t || charTextureAPromise
-    );
+    const characterTexturesPromise = Promise.all(
+      CHARACTER_TEXTURE_URLS.map((u) => loadCharacterTextureStrict(u))
+    ).then((entries) => {
+      const byUrl = new Map();
+      const validList = [];
+      for (const item of entries) {
+        if (item.tex) {
+          byUrl.set(item.url, item.tex);
+          validList.push(item.tex);
+        }
+      }
+      return { byUrl, validList };
+    });
 
     function getJuicyFallbackColor(category, subType, meshName, meshIndex, relY) {
       const n = (meshName || '').toLowerCase();
@@ -1147,9 +1138,63 @@
     }
 
     async function applyKenneySkin(root, category, subType = '') {
-      const externalTex = category === 'character'
-        ? await (subType === 'b' ? charTextureBPromise : charTextureAPromise)
-        : await colormapPromise;
+      // STRICT GUARD: colormap.png is NEVER applied to characters!
+      if (category === 'character') {
+        const { byUrl, validList } = await characterTexturesPromise;
+        let chosenTex = null;
+
+        if (subType === 'police') {
+          // Dedicated uniform texture for police officers (texture-b.png or texture-l.png)
+          const policePool = [
+            byUrl.get('./models/texture-b.png'),
+            byUrl.get('./models/texture-l.png')
+          ].filter(Boolean);
+          if (policePool.length > 0) {
+            chosenTex = policePool[Math.floor(Math.random() * policePool.length)];
+          } else if (validList.length > 0) {
+            chosenTex = validList[0];
+          }
+        } else if (validList.length > 0) {
+          // Random texture from the 7-texture array for every spawned civilian!
+          chosenTex = validList[Math.floor(Math.random() * validList.length)];
+        }
+
+        root.updateMatrixWorld(true);
+        const rootBox = new THREE.Box3().setFromObject(root);
+        const minY = rootBox.min.y;
+        const height = Math.max(0.01, rootBox.max.y - rootBox.min.y);
+
+        let meshIdx = 0;
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.frustumCulled = false;
+
+          const meshBox = new THREE.Box3().setFromObject(obj);
+          const relY = ((meshBox.min.y + meshBox.max.y) * 0.5 - minY) / height;
+
+          const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const newMats = oldMats.map(() => {
+            if (chosenTex) {
+              // Always assign a fresh individual MeshLambertMaterial with the chosen character texture
+              return new THREE.MeshLambertMaterial({
+                map: chosenTex,
+                color: 0xffffff
+              });
+            }
+            const hex = getJuicyFallbackColor('character', subType === 'police' ? 'a' : subType, obj.name, meshIdx, relY);
+            return new THREE.MeshLambertMaterial({ color: hex });
+          });
+
+          obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
+          meshIdx++;
+        });
+        return;
+      }
+
+      // Non-character Kenney props (cars, buildings, trees, fences, furniture, weapons) use colormap.png
+      const mapTex = await colormapPromise;
 
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
@@ -1167,26 +1212,13 @@
         const relY = ((meshBox.min.y + meshBox.max.y) * 0.5 - minY) / height;
 
         const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        const newMats = oldMats.map((m) => {
-          // 1. If GLB already has its own embedded texture (like Kenney Blocky Characters), keep it & brighten it!
-          if (m && m.map) {
-            m.map.colorSpace = THREE.SRGBColorSpace;
-            m.map.needsUpdate = true;
+        const newMats = oldMats.map(() => {
+          if (mapTex) {
             return new THREE.MeshLambertMaterial({
-              map: m.map,
-              color: 0xffffff,
-              alphaTest: 0.1
+              map: mapTex,
+              color: 0xffffff
             });
           }
-          // 2. Otherwise apply external colormap.png or texture-a.png / texture-b.png
-          if (externalTex) {
-            return new THREE.MeshLambertMaterial({
-              map: externalTex,
-              color: 0xffffff,
-              alphaTest: 0.1
-            });
-          }
-          // 3. Fallback: vivid Dude Theft Wars colors so nothing is ever white or black!
           const hex = getJuicyFallbackColor(category, subType, obj.name, meshIdx, relY);
           return new THREE.MeshLambertMaterial({ color: hex });
         });
@@ -1196,20 +1228,105 @@
       });
     }
 
+    // Paint ./models/pig.glb bright juicy pink (body: 0xff85a2, snout & hooves: 0xd95f7c, metalness: 0, roughness: 0.8)
     function preparePigMaterials(root) {
+      const PIG_BODY_PINK = 0xff85a2;
+      const PIG_ACCENT_PINK = 0xd95f7c; // Snout & hooves
+      const PIG_EYE_DARK = 0x1e293b;
+
+      root.updateMatrixWorld(true);
+      const rootBox = new THREE.Box3().setFromObject(root);
+      const minY = rootBox.min.y;
+      const height = Math.max(0.01, rootBox.max.y - rootBox.min.y);
+      const maxZ = rootBox.max.z;
+      const depth = Math.max(0.01, rootBox.max.z - rootBox.min.z);
+
+      const isAccentByName = (str) => {
+        const s = (str || '').toLowerCase();
+        return (
+          s.includes('snout') || s.includes('nose') || s.includes('nostril') ||
+          s.includes('hoof') || s.includes('hooves') || s.includes('foot') || s.includes('feet') ||
+          s.includes('пятач') || s.includes('копыт')
+        );
+      };
+
+      const isEyeByName = (str) => {
+        const s = (str || '').toLowerCase();
+        return s.includes('eye') || s.includes('pupil') || s.includes('глаз');
+      };
+
+      const tmpV = new THREE.Vector3();
+
       root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          obj.frustumCulled = false;
-          if (obj.material) {
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            for (const m of mats) {
-              if ('metalness' in m && m.metalness > 0.65) m.metalness = 0.25;
-              if ('roughness' in m && m.roughness < 0.3) m.roughness = 0.6;
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        obj.frustumCulled = false;
+
+        const meshBox = new THREE.Box3().setFromObject(obj);
+        const meshCenter = meshBox.getCenter(new THREE.Vector3());
+        const meshSize = meshBox.getSize(new THREE.Vector3());
+        const relY = (meshCenter.y - minY) / height;
+        const frontDist = (maxZ - meshCenter.z) / depth; // 0 = very front tip (snout), 1 = rear tail
+
+        const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const geo = obj.geometry;
+        const posAttr = geo && geo.attributes ? geo.attributes.position : null;
+        const indexAttr = geo ? geo.index : null;
+        const groups = geo && Array.isArray(geo.groups) ? geo.groups : [];
+
+        const newMats = oldMats.map((m, matIdx) => {
+          const matName = m ? m.name : '';
+          let targetColor = PIG_BODY_PINK;
+
+          if (isEyeByName(obj.name) || isEyeByName(matName)) {
+            targetColor = PIG_EYE_DARK;
+          } else if (isAccentByName(obj.name) || isAccentByName(matName)) {
+            targetColor = PIG_ACCENT_PINK;
+          } else if (groups.length > 1 && posAttr) {
+            // Multi-material single-mesh GLB: inspect average vertex position of this material group
+            let sumY = 0;
+            let sumZ = 0;
+            let count = 0;
+            for (const grp of groups) {
+              if (grp.materialIndex !== matIdx) continue;
+              const end = grp.start + grp.count;
+              for (let k = grp.start; k < end; k += 3) {
+                const vIdx = indexAttr ? indexAttr.getX(k) : k;
+                if (vIdx < posAttr.count) {
+                  tmpV.fromBufferAttribute(posAttr, vIdx).applyMatrix4(obj.matrixWorld);
+                  sumY += tmpV.y;
+                  sumZ += tmpV.z;
+                  count++;
+                }
+              }
+            }
+            if (count > 0) {
+              const avgRelY = (sumY / count - minY) / height;
+              const avgFrontDist = (maxZ - sumZ / count) / depth;
+              if (avgRelY < 0.16) {
+                targetColor = PIG_ACCENT_PINK; // Hooves at bottom
+              } else if (avgFrontDist < 0.14 && avgRelY < 0.68) {
+                targetColor = PIG_ACCENT_PINK; // Snout at front
+              }
+            }
+          } else {
+            // Separate sub-meshes: detect hooves at bottom or snout at front
+            if (relY < 0.16 && meshSize.y < height * 0.32) {
+              targetColor = PIG_ACCENT_PINK; // Hooves
+            } else if (frontDist < 0.14 && relY < 0.68 && meshSize.z < depth * 0.35) {
+              targetColor = PIG_ACCENT_PINK; // Snout
             }
           }
-        }
+
+          return new THREE.MeshStandardMaterial({
+            color: targetColor,
+            metalness: 0,
+            roughness: 0.8
+          });
+        });
+
+        obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
       });
     }
 
@@ -2311,6 +2428,9 @@
           policePursuitCar.body.quaternion.setFromEuler(0, bestSpot.rotY, 0);
         }
       }
+
+      // Also deploy police officers on foot with dedicated police texture (texture-b.png / texture-l.png)!
+      spawnPoliceOfficersNear(bestSpot.x, bestSpot.z);
     }
 
     function damageAndMaybeExplodeCar(car, dmg, causeWanted = true) {
@@ -2635,10 +2755,79 @@
       }
     }
 
+    const policeOfficers = [];
+
+    async function spawnPoliceOfficersNear(bx, bz) {
+      if (policeOfficers.length === 0) {
+        for (let k = 0; k < 2; k++) {
+          const res = await loadKenneyModel(
+            './models/character-b.glb',
+            'character',
+            'police',
+            { targetHeight: 1.75, centerY: true },
+            () => createFallbackPedestrian('a')
+          );
+          const meshRoot = new THREE.Group();
+          const visualInner = new THREE.Group();
+          visualInner.add(res.object);
+          meshRoot.add(visualInner);
+          scene.add(meshRoot);
+
+          const halfH = 0.88;
+          const body = new CANNON.Body({
+            mass: 5.5,
+            material: matProp,
+            shape: new CANNON.Box(new CANNON.Vec3(0.32, halfH, 0.28)),
+            position: new CANNON.Vec3(bx + (k === 0 ? -2.2 : 2.2), halfH + 0.08, bz),
+            linearDamping: 0.1,
+            angularDamping: 0.18
+          });
+          body.fixedRotation = true;
+          body.updateMassProperties();
+          body.allowSleep = false;
+          world.addBody(body);
+
+          const cop = {
+            mesh: meshRoot,
+            visualInner,
+            body,
+            mixer: null,
+            route: [{ x: bx, z: bz }],
+            wpIndex: 0,
+            speed: 5.4,
+            yaw: 0,
+            walkPhase: k * 1.5,
+            ragdollTimer: 0,
+            respawnTimer: 0,
+            halfH,
+            isPolice: true
+          };
+
+          body.addEventListener('collide', (e) => {
+            if (e.body === playerBody && !currentCar && isRamming) {
+              launchPedestrianRagdoll(cop, playerBody.position, 58, true);
+            }
+          });
+
+          pedestrians.push(cop);
+          policeOfficers.push(cop);
+        }
+      } else {
+        for (let k = 0; k < policeOfficers.length; k++) {
+          const cop = policeOfficers[k];
+          if (cop.ragdollTimer <= 0 && cop.respawnTimer <= 0) {
+            cop.body.position.set(bx + (k === 0 ? -2.2 : 2.2), cop.halfH + 0.08, bz);
+            cop.body.velocity.set(0, 0, 0);
+          }
+        }
+      }
+    }
+
     async function spawnPedestrians() {
       await Promise.all([
         loadGLBAsset('./models/character-a.glb'),
-        loadGLBAsset('./models/character-b.glb')
+        loadGLBAsset('./models/character-b.glb'),
+        characterTexturesPromise
       ]);
 
       for (let i = 0; i < 8; i++) {
@@ -2759,23 +2948,46 @@
           continue;
         }
 
-        // Normal sidewalk stroll
-        const wp = ped.route[ped.wpIndex];
-        const dx = wp.x - ped.body.position.x;
-        const dz = wp.z - ped.body.position.z;
-        const dist = Math.hypot(dx, dz);
-
-        if (dist < 1.2) {
-          ped.wpIndex = (ped.wpIndex + 1) % ped.route.length;
+        if (ped.isPolice) {
+          if (wantedStars <= 0) {
+            ped.mesh.visible = false;
+            ped.body.position.set(0, -20, 0);
+            ped.body.velocity.set(0, 0, 0);
+            continue;
+          }
+          ped.mesh.visible = true;
+          const targetP = currentCar ? currentCar.body.position : playerBody.position;
+          const dx = targetP.x - ped.body.position.x;
+          const dz = targetP.z - ped.body.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.8) {
+            const nx = dx / dist;
+            const nz = dz / dist;
+            ped.body.velocity.x = nx * (4.8 + wantedStars * 0.9);
+            ped.body.velocity.z = nz * (4.8 + wantedStars * 0.9);
+            const desiredYaw = Math.atan2(nx, nz);
+            const diff = ((desiredYaw - ped.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            ped.yaw += diff * Math.min(1, dt * 10);
+          }
         } else {
-          const nx = dx / dist;
-          const nz = dz / dist;
-          ped.body.velocity.x = nx * ped.speed;
-          ped.body.velocity.z = nz * ped.speed;
+          // Normal sidewalk stroll
+          const wp = ped.route[ped.wpIndex];
+          const dx = wp.x - ped.body.position.x;
+          const dz = wp.z - ped.body.position.z;
+          const dist = Math.hypot(dx, dz);
 
-          const desiredYaw = Math.atan2(nx, nz);
-          const diff = ((desiredYaw - ped.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-          ped.yaw += diff * Math.min(1, dt * 8);
+          if (dist < 1.2) {
+            ped.wpIndex = (ped.wpIndex + 1) % ped.route.length;
+          } else {
+            const nx = dx / dist;
+            const nz = dz / dist;
+            ped.body.velocity.x = nx * ped.speed;
+            ped.body.velocity.z = nz * ped.speed;
+
+            const desiredYaw = Math.atan2(nx, nz);
+            const diff = ((desiredYaw - ped.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            ped.yaw += diff * Math.min(1, dt * 8);
+          }
         }
 
         if (ped.body.position.y < ped.halfH) {
@@ -3302,11 +3514,11 @@
 
     function buildFallbackLowPolyPig() {
       const pig = new THREE.Group();
-      const pinkMat = new THREE.MeshLambertMaterial({ color: 0xff9eb5 });
-      const snoutMat = new THREE.MeshLambertMaterial({ color: 0xf47293 });
-      const darkMat = new THREE.MeshLambertMaterial({ color: 0x262626 });
-      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-      const hoofMat = new THREE.MeshLambertMaterial({ color: 0x4b3621 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff85a2, metalness: 0, roughness: 0.8 });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: 0xd95f7c, metalness: 0, roughness: 0.8 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0, roughness: 0.8 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.8 });
+      const hoofMat = new THREE.MeshStandardMaterial({ color: 0xd95f7c, metalness: 0, roughness: 0.8 });
 
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.72, 1.32), pinkMat);
       body.position.set(0, 0.68, 0);
@@ -3435,6 +3647,8 @@
             showToast('Модель pig.glb повреждена — включён low-poly хряк');
             return;
           }
+          // Re-apply juicy pink coloring after alignment so snout (+Z) & hooves (y=0) are detected accurately
+          preparePigMaterials(res.pivot);
           pigWaddle.add(res.pivot);
           showToast('Город готов! Ищи тачки, пушки и Дом Хряка 🐷', 3000);
         },
