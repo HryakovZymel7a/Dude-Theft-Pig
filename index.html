@@ -536,6 +536,9 @@
     scene.add(dirLight);
     scene.add(dirLight.target);
 
+    // Static obstacles list for Camera Collision Raycast (houses, roofs, ramps, trees)
+    const cameraObstacles = [];
+
     // =========================================================================
     // Procedural Lightweight Canvas Textures (Crisp Low-Poly Style)
     // =========================================================================
@@ -622,7 +625,6 @@
     const world = new CANNON.World({
       gravity: new CANNON.Vec3(0, -24, 0)
     });
-    // NaiveBroadphase is ultra-fast for ~45 bodies and 100% reliable with CANNON.Plane raycasts & contacts
     world.broadphase = new CANNON.NaiveBroadphase();
     world.allowSleep = true;
     world.defaultContactMaterial.restitution = 0.2;
@@ -632,7 +634,6 @@
     const matPlayer = new CANNON.Material({ name: 'player', friction: 0.0, restitution: 0.0 });
     const matProp = new CANNON.Material({ name: 'prop', friction: 0.45, restitution: 0.25 });
 
-    // Zero friction between infinite floor / ramps and player sphere -> zero micro-snags!
     world.addContactMaterial(new CANNON.ContactMaterial(matGround, matPlayer, {
       friction: 0.0,
       restitution: 0.0
@@ -664,7 +665,7 @@
     groundMesh.receiveShadow = true;
     scene.add(groundMesh);
 
-    // ONE single infinite physical floor plane (friction: 0.0, no seams or micro-steps!)
+    // ONE single infinite physical floor plane (friction: 0.0, no seams or micro-steps)
     const groundBody = new CANNON.Body({
       mass: 0,
       material: matGround,
@@ -673,7 +674,7 @@
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(groundBody);
 
-    // Invisible outer boundary walls so the player stays inside the town
+    // Invisible outer boundary walls
     function addBoundaryWall(x, z, w, d) {
       const b = new CANNON.Body({
         mass: 0,
@@ -688,7 +689,7 @@
     addBoundaryWall(-MAP_HALF, 0, 2, MAP_HALF * 2);
     addBoundaryWall(MAP_HALF, 0, 2, MAP_HALF * 2);
 
-    // Roads, curbs, crosswalks & sidewalks: 100% PURELY VISUAL meshes (ZERO physics colliders!)
+    // Purely visual asphalt roads, sidewalks & markings (zero floor colliders)
     function buildRoads() {
       const roadMat = new THREE.MeshLambertMaterial({ color: 0x3b4252 });
       const curbMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
@@ -750,7 +751,7 @@
     }
     buildRoads();
 
-    // 5 Colorful Blocky Dude Theft Wars Low-Poly Houses
+    // 5 Colorful Blocky Dude Theft Wars Low-Poly Houses (registered as camera obstacles!)
     function buildHouse(x, z, rotY, width, height, depth, wallColor, roofColor) {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
@@ -802,6 +803,10 @@
       group.add(chimney);
 
       scene.add(group);
+      group.updateMatrixWorld(true);
+
+      // Register house walls & roof for camera anti-clipping raycast
+      cameraObstacles.push(walls, roof);
 
       const body = new CANNON.Body({
         mass: 0,
@@ -843,6 +848,8 @@
       g.add(crown2);
 
       scene.add(g);
+      g.updateMatrixWorld(true);
+      cameraObstacles.push(trunk, crown1);
 
       const b = new CANNON.Body({
         mass: 0,
@@ -923,6 +930,8 @@
       }
 
       scene.add(group);
+      group.updateMatrixWorld(true);
+      cameraObstacles.push(rampMesh);
 
       const thickness = 0.45;
       const body = new CANNON.Body({
@@ -1189,7 +1198,7 @@
     const dustGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
 
     function spawnFootDust(x, y, z, scale = 1) {
-      if (dustParticles.length > 24) return;
+      if (dustParticles.length > 28) return;
       const mat = new THREE.MeshBasicMaterial({
         color: 0xf1f5f9,
         transparent: true,
@@ -1432,7 +1441,7 @@
     // =========================================================================
     const PLAYER_RADIUS = 0.56;
     const PIG_TARGET_HEIGHT = 1.2;
-    const RUN_SPEED = 12.0; // Direct 12 units/sec run speed
+    const RUN_SPEED = 12.0; // Strictly uniform 12 units/sec in all directions
 
     const playerBody = new CANNON.Body({
       mass: 6.5,
@@ -1447,7 +1456,7 @@
     playerBody.allowSleep = false;
     world.addBody(playerBody);
 
-    // Visual Rig: pigRoot (position & yaw) -> pigWaddle (walk bounce, waddle, pitch, squash) -> modelPivot
+    // Visual Rig: pigRoot (pos & yaw) -> pigWaddle (run hop, waddle, ram headbutt tilt) -> modelPivot
     const pigRoot = new THREE.Group();
     const pigWaddle = new THREE.Group();
     pigRoot.add(pigWaddle);
@@ -1703,7 +1712,7 @@
     loadPigModel();
 
     // =========================================================================
-    // Strict Multitouch Controls (Isolated touch.identifier per control!)
+    // Strict Multitouch Controls (Isolated touch.identifier per control)
     // =========================================================================
     const joyZone = document.getElementById('joystick-zone');
     const joyBase = document.getElementById('joystick-base');
@@ -1726,6 +1735,9 @@
     let camYaw = 0;
     let camPitch = 0.36;
     const CAM_DIST = 7.4;
+    const CAM_MIN_DIST = 1.35;
+    const CAM_WALL_PADDING = 0.45;
+    let currentCamDist = CAM_DIST;
     const CAM_MIN_PITCH = 0.12;
     const CAM_MAX_PITCH = 1.12;
     let cameraShake = 0;
@@ -1749,14 +1761,14 @@
         dx = (dx / dist) * JOY_MAX_RADIUS;
         dy = (dy / dist) * JOY_MAX_RADIUS;
       }
-      // Reach full 1.0 input comfortably at >=85% deflection so thumb never loses full speed
+      // Reach full 1.0 magnitude uniformly in every direction at >=75% stick throw
       const normDist = dist / JOY_MAX_RADIUS;
       const deadzone = 0.08;
       if (normDist < deadzone) {
         joyInputX = 0;
         joyInputY = 0;
       } else {
-        const scaledMag = Math.min(1.0, (normDist - deadzone) / (0.85 - deadzone));
+        const scaledMag = Math.min(1.0, (normDist - deadzone) / (0.75 - deadzone));
         const invDist = dist > 0.0001 ? 1 / dist : 0;
         joyInputX = dx * invDist * scaledMag;
         joyInputY = dy * invDist * scaledMag;
@@ -1764,14 +1776,12 @@
       updateJoystickVisual(dx, dy);
     }
 
-    // Left virtual joystick: lock strictly to ONE touch.identifier
     joyZone.addEventListener('touchstart', (e) => {
       e.preventDefault();
       e.stopPropagation();
       lastTouchTimestamp = performance.now();
       ensureAudio();
 
-      // Never overwrite an active joystick finger with a second touch
       if (joystickTouchId !== null) return;
 
       for (let i = 0; i < e.changedTouches.length; i++) {
@@ -1786,7 +1796,6 @@
       }
     }, { passive: false });
 
-    // Right-side camera swipe: lock strictly to a SEPARATE touch.identifier
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
       lastTouchTimestamp = performance.now();
@@ -1806,7 +1815,6 @@
       }
     }, { passive: false });
 
-    // Process movement for each tracked touch.identifier independently
     window.addEventListener('touchmove', (e) => {
       lastTouchTimestamp = performance.now();
       for (let i = 0; i < e.changedTouches.length; i++) {
@@ -1833,7 +1841,6 @@
 
     function handleTouchEndOrCancel(e) {
       lastTouchTimestamp = performance.now();
-      // Only release the specific touch.identifier that actually ended!
       for (let i = 0; i < e.changedTouches.length; i++) {
         const id = e.changedTouches[i].identifier;
         if (id === joystickTouchId) {
@@ -1843,7 +1850,6 @@
           cameraTouchId = null;
         }
       }
-      // Safety verification against active touches list
       if (e.touches.length === 0) {
         if (joystickTouchId !== null) resetJoystick();
         cameraTouchId = null;
@@ -1853,7 +1859,7 @@
     window.addEventListener('touchend', handleTouchEndOrCancel);
     window.addEventListener('touchcancel', handleTouchEndOrCancel);
 
-    // Desktop Mouse & Keyboard support (strictly ignored if recent touch occurred)
+    // Desktop Mouse & Keyboard support
     let isMouseDragging = false;
     let lastMouseX = 0;
     let lastMouseY = 0;
@@ -1933,19 +1939,16 @@
     let playerGrounded = false;
 
     function checkPlayerGrounded() {
-      // Method A: Infinite CANNON.Plane floor is at y = 0
       if (playerBody.position.y <= PLAYER_RADIUS + 0.09 && playerBody.velocity.y <= 1.2) {
         return true;
       }
 
-      // Method B: Active Cannon-es contact equations with upward normal (plane, ramps, props)
       for (let i = 0; i < world.contacts.length; i++) {
         const c = world.contacts[i];
         if (c.bi === playerBody && c.ni.y < -0.35) return true;
         if (c.bj === playerBody && c.ni.y > 0.35) return true;
       }
 
-      // Method C: Downward raycasts against ramps, crates, fences, houses
       const offsets = [
         [0, 0],
         [0.28, 0],
@@ -2001,7 +2004,7 @@
 
       cameraShake = Math.max(cameraShake, 0.16);
       playSound('ram');
-      spawnFootDust(playerBody.position.x, playerBody.position.y - PLAYER_RADIUS, playerBody.position.z, 1.7);
+      spawnFootDust(playerBody.position.x, playerBody.position.y - PLAYER_RADIUS, playerBody.position.z, 1.8);
     }
 
     function bindActionButton(el, fn) {
@@ -2041,6 +2044,7 @@
       playerBody.velocity.set(0, 0, 0);
       pigYaw = Math.PI;
       targetCamYaw = 0;
+      currentCamDist = CAM_DIST;
       chaosScore = 0;
       scoreEl.textContent = '0';
       switchAnim('idle');
@@ -2051,12 +2055,69 @@
     spawnAllProps();
 
     // =========================================================================
-    // Main Game Loop — FPS-independent & Direct 12 units/sec Velocity Control
+    // Reusable Math & Camera Anti-Clipping Raycaster Objects (Zero GC)
+    // =========================================================================
+    const WORLD_UP = new THREE.Vector3(0, 1, 0);
+    const cameraForward = new THREE.Vector3();
+    const cameraRight = new THREE.Vector3();
+    const moveDir = new THREE.Vector3();
+
+    const camLookTarget = new THREE.Vector3();
+    const idealCamDir = new THREE.Vector3();
+    const raySideAxis = new THREE.Vector3();
+    const rayOrigin = new THREE.Vector3();
+    const camRaycaster = new THREE.Raycaster();
+
+    // Position camera cleanly before the very first frame so getWorldDirection is valid
+    function initCameraPosition() {
+      camLookTarget.set(playerBody.position.x, playerBody.position.y + 0.85, playerBody.position.z);
+      camera.position.set(
+        camLookTarget.x + Math.sin(camYaw) * Math.cos(camPitch) * CAM_DIST,
+        camLookTarget.y + Math.sin(camPitch) * CAM_DIST,
+        camLookTarget.z + Math.cos(camYaw) * Math.cos(camPitch) * CAM_DIST
+      );
+      camera.lookAt(camLookTarget);
+      camera.updateMatrixWorld(true);
+    }
+    initCameraPosition();
+
+    // Multi-ray anti-clipping check from pig to desired camera position
+    function computeSafeCameraDistance(origin, dirToCam, maxDist) {
+      let safeDist = maxDist;
+
+      // Build perpendicular horizontal offset for 3-ray fan (center, left, right) to avoid wall-corner clipping
+      raySideAxis.crossVectors(dirToCam, WORLD_UP);
+      if (raySideAxis.lengthSq() > 1e-6) {
+        raySideAxis.normalize();
+      } else {
+        raySideAxis.set(1, 0, 0);
+      }
+
+      const sideOffsets = [0, -0.26, 0.26];
+      camRaycaster.near = 0.05;
+      camRaycaster.far = maxDist;
+
+      for (let i = 0; i < sideOffsets.length; i++) {
+        rayOrigin.copy(origin).addScaledVector(raySideAxis, sideOffsets[i]);
+        camRaycaster.set(rayOrigin, dirToCam);
+        const hits = camRaycaster.intersectObjects(cameraObstacles, false);
+        if (hits.length > 0) {
+          const clamped = Math.max(CAM_MIN_DIST, hits[0].distance - CAM_WALL_PADDING);
+          if (clamped < safeDist) {
+            safeDist = clamped;
+          }
+        }
+      }
+      return safeDist;
+    }
+
+    // =========================================================================
+    // Main Game Loop
     // =========================================================================
     const clock = new THREE.Clock();
     let walkPhase = 0;
     let prevStepCycle = 0;
-    const camLookTarget = new THREE.Vector3();
+    let ramDustTimer = 0;
 
     function updateRamSweep() {
       const frontX = playerBody.position.x + Math.sin(pigYaw) * 0.85;
@@ -2092,7 +2153,6 @@
     function animate() {
       requestAnimationFrame(animate);
 
-      // Clamp deltaTime so frame drops/freezes NEVER break physics stability
       const deltaTime = Math.min(clock.getDelta(), 0.05);
       const nowSec = performance.now() * 0.001;
 
@@ -2113,13 +2173,23 @@
 
       if (ramActiveTimer > 0) {
         ramActiveTimer -= deltaTime;
+        ramDustTimer -= deltaTime;
+        if (ramDustTimer <= 0) {
+          ramDustTimer = 0.05;
+          spawnFootDust(
+            playerBody.position.x - Math.sin(pigYaw) * 0.45,
+            playerBody.position.y - PLAYER_RADIUS,
+            playerBody.position.z - Math.cos(pigYaw) * 0.45,
+            1.15
+          );
+        }
         updateRamSweep();
         if (ramActiveTimer <= 0) {
           isRamming = false;
         }
       }
 
-      // 2. Movement Input (Joystick + Keyboard) relative to Camera Look Direction
+      // 2. Movement strictly relative to horizontal Camera Look Direction (normalized!)
       let inX = joyInputX;
       let inY = joyInputY;
 
@@ -2130,41 +2200,48 @@
 
       const rawMag = Math.hypot(inX, inY);
       const inputMag = Math.min(1.0, rawMag);
-      let worldMoveX = 0;
-      let worldMoveZ = 0;
 
+      // Compute horizontal cameraForward & cameraRight with Y = 0 and mandatory .normalize()
+      camera.getWorldDirection(cameraForward);
+      cameraForward.y = 0;
+      if (cameraForward.lengthSq() < 1e-6) {
+        cameraForward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+      }
+      cameraForward.normalize();
+
+      cameraRight.crossVectors(cameraForward, WORLD_UP);
+      cameraRight.y = 0;
+      cameraRight.normalize();
+
+      moveDir.set(0, 0, 0);
       if (inputMag > 0.01) {
-        const normX = inX / rawMag;
-        const normY = inY / rawMag;
+        // Combine joystick/keyboard axes along horizontal camera basis
+        moveDir
+          .addScaledVector(cameraForward, -inY)
+          .addScaledVector(cameraRight, inX);
+        moveDir.y = 0;
 
-        const forwardX = -Math.sin(camYaw);
-        const forwardZ = -Math.cos(camYaw);
-        const rightX = Math.cos(camYaw);
-        const rightZ = -Math.sin(camYaw);
+        // Mandatory final vector normalization so speed is IDENTICAL in EVERY direction!
+        if (moveDir.lengthSq() > 1e-6) {
+          moveDir.normalize();
 
-        const moveForward = -normY;
-        const moveRight = normX;
-
-        worldMoveX = (forwardX * moveForward + rightX * moveRight) * inputMag;
-        worldMoveZ = (forwardZ * moveForward + rightZ * moveRight) * inputMag;
-
-        const desiredYaw = Math.atan2(worldMoveX, worldMoveZ);
-        const diff = ((desiredYaw - pigYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        pigYaw += diff * Math.min(1, deltaTime * 15);
+          const desiredYaw = Math.atan2(moveDir.x, moveDir.z);
+          const diff = ((desiredYaw - pigYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          pigYaw += diff * Math.min(1, deltaTime * 15);
+        }
       }
 
-      // Directly set playerBody.velocity.x & playerBody.velocity.z (12 units/sec) every frame while stick is held!
+      // Directly set uniform 12 units/sec velocity along normalized moveDir
       playerBody.wakeUp();
       if (isRamming) {
-        // Keep high dash velocity while ramming
         playerBody.velocity.x = Math.sin(pigYaw) * 24.0;
         playerBody.velocity.z = Math.cos(pigYaw) * 24.0;
       } else if (knockbackTimer <= 0) {
-        if (inputMag > 0.01) {
-          playerBody.velocity.x = worldMoveX * RUN_SPEED;
-          playerBody.velocity.z = worldMoveZ * RUN_SPEED;
+        if (inputMag > 0.01 && moveDir.lengthSq() > 0.5) {
+          const speed = RUN_SPEED * inputMag;
+          playerBody.velocity.x = moveDir.x * speed;
+          playerBody.velocity.z = moveDir.z * speed;
         } else {
-          // Clean, snappy stop on frictionless CANNON.Plane when stick is released
           const brake = Math.exp(-(playerGrounded ? 18 : 3) * deltaTime);
           playerBody.velocity.x *= brake;
           playerBody.velocity.z *= brake;
@@ -2184,7 +2261,7 @@
         if (playerBody.velocity.y < 0) playerBody.velocity.y = 0;
       }
 
-      // Fresh ground state right after physics step
+      // Fresh ground check right after physics step
       playerGrounded = checkPlayerGrounded();
       if (playerGrounded) {
         coyoteTimer = 0.14;
@@ -2192,18 +2269,16 @@
         coyoteTimer = Math.max(0, coyoteTimer - deltaTime);
       }
 
-      // Process explosions & dust particles
       updateExplosions(deltaTime);
       updateDust(deltaTime);
 
-      // Sync all 25 interactive physics objects
       for (const prop of dynamicProps) {
         if (prop.removed) continue;
         prop.mesh.position.copy(prop.body.position);
         prop.mesh.quaternion.copy(prop.body.quaternion);
       }
 
-      // 4. Sync Pig Visuals & Walking / Idle / Jump Animations
+      // 4. Sync Pig Visuals & Expressive Funny Run / Ram Animations
       pigRoot.position.set(
         playerBody.position.x,
         playerBody.position.y - PLAYER_RADIUS,
@@ -2227,24 +2302,41 @@
 
       if (mixer) {
         if (currentAnimState === 'walk' && walkAction) {
-          walkAction.timeScale = 0.9 + speedRatio * 1.2;
+          walkAction.timeScale = 0.95 + speedRatio * 1.3;
         } else if (currentAnimState === 'idle' && idleAction) {
-          idleAction.timeScale = isWalking ? (1.2 + speedRatio * 2.2) : 1.0;
+          idleAction.timeScale = isWalking ? (1.35 + speedRatio * 2.4) : 1.0;
         }
         mixer.update(deltaTime);
       }
 
-      // Procedural Walking / Trotting Animation (works for both pig.glb and fallback!)
-      if (isWalking) {
-        walkPhase += deltaTime * (12.0 + speedRatio * 7.5);
-        const amp = Math.min(1, speedRatio);
+      // Noticeable, comical run bounce (up-down) + side-to-side waddle + Ram snout headbutt!
+      if (isRamming) {
+        // Charge posture: lean forward as if striking with snout, slight lunge & burst stretch
+        pigWaddle.rotation.z *= Math.max(0, 1 - deltaTime * 16);
+        pigWaddle.rotation.y *= Math.max(0, 1 - deltaTime * 16);
+        pigWaddle.position.y += (0.09 - pigWaddle.position.y) * Math.min(1, deltaTime * 18);
+        pigWaddle.position.z += (0.16 - pigWaddle.position.z) * Math.min(1, deltaTime * 18);
+        pigWaddle.scale.x += (0.91 - pigWaddle.scale.x) * Math.min(1, deltaTime * 16);
+        pigWaddle.scale.y += (0.92 - pigWaddle.scale.y) * Math.min(1, deltaTime * 16);
+        pigWaddle.scale.z += (1.18 - pigWaddle.scale.z) * Math.min(1, deltaTime * 16);
+      } else if (isWalking) {
+        walkPhase += deltaTime * (13.0 + speedRatio * 8.0);
+        const amp = Math.min(1.15, speedRatio);
 
+        // Exaggerated, playful cartoon pig hop + pronounced side-to-side roll & yaw wiggle
         const bounce = Math.abs(Math.sin(walkPhase));
-        pigWaddle.position.y = bounce * 0.11 * amp;
-        pigWaddle.rotation.z = Math.sin(walkPhase) * 0.15 * amp;
+        const targetHopY = bounce * 0.21 * amp;
+        const targetRollZ = Math.sin(walkPhase) * 0.24 * amp;
+        const targetWiggleY = Math.cos(walkPhase) * 0.08 * amp;
 
-        const stretch = 1 + (bounce - 0.5) * 0.08 * amp;
-        const squash = 1 - (bounce - 0.5) * 0.05 * amp;
+        pigWaddle.position.y += (targetHopY - pigWaddle.position.y) * Math.min(1, deltaTime * 22);
+        pigWaddle.position.z *= Math.max(0, 1 - deltaTime * 14);
+        pigWaddle.rotation.z += (targetRollZ - pigWaddle.rotation.z) * Math.min(1, deltaTime * 20);
+        pigWaddle.rotation.y += (targetWiggleY - pigWaddle.rotation.y) * Math.min(1, deltaTime * 18);
+
+        // Bouncy squash-and-stretch synced with every hop
+        const stretch = 1 + (bounce - 0.45) * 0.14 * amp;
+        const squash = 1 - (bounce - 0.45) * 0.09 * amp;
         pigWaddle.scale.set(squash, stretch, squash);
 
         const stepCycle = Math.floor(walkPhase / Math.PI);
@@ -2252,12 +2344,14 @@
           prevStepCycle = stepCycle;
           const backX = playerBody.position.x - Math.sin(pigYaw) * 0.35;
           const backZ = playerBody.position.z - Math.cos(pigYaw) * 0.35;
-          spawnFootDust(backX, playerBody.position.y - PLAYER_RADIUS, backZ, 0.75 + amp * 0.4);
+          spawnFootDust(backX, playerBody.position.y - PLAYER_RADIUS, backZ, 0.8 + amp * 0.45);
           if (horizSpeed > 2.2) playSound('step');
         }
       } else {
-        pigWaddle.rotation.z *= Math.max(0, 1 - deltaTime * 11);
-        pigWaddle.position.y *= Math.max(0, 1 - deltaTime * 11);
+        pigWaddle.rotation.z *= Math.max(0, 1 - deltaTime * 12);
+        pigWaddle.rotation.y *= Math.max(0, 1 - deltaTime * 12);
+        pigWaddle.position.y *= Math.max(0, 1 - deltaTime * 12);
+        pigWaddle.position.z *= Math.max(0, 1 - deltaTime * 12);
 
         const breath = playerGrounded ? Math.sin(nowSec * 3.2) * 0.025 : 0;
         pigWaddle.scale.x += ((1 - breath * 0.5) - pigWaddle.scale.x) * Math.min(1, deltaTime * 10);
@@ -2265,20 +2359,32 @@
         pigWaddle.scale.z += ((1 - breath * 0.5) - pigWaddle.scale.z) * Math.min(1, deltaTime * 10);
       }
 
+      // Forward pitch tilt: strong snout headbutt during Ram (+0.42 rad), lively gallop bob during run
       let targetPitch = 0;
       if (isRamming) {
-        targetPitch = 0.26;
+        targetPitch = 0.42;
       } else if (!playerGrounded) {
-        targetPitch = THREE.MathUtils.clamp(-playerBody.velocity.y * 0.03, -0.28, 0.26);
+        targetPitch = THREE.MathUtils.clamp(-playerBody.velocity.y * 0.032, -0.3, 0.28);
       } else if (isWalking) {
-        targetPitch = 0.05 + Math.cos(walkPhase * 2) * 0.045 * Math.min(1, speedRatio);
+        targetPitch = 0.07 + Math.cos(walkPhase * 2) * 0.08 * Math.min(1.1, speedRatio);
       }
-      pigWaddle.rotation.x += (targetPitch - pigWaddle.rotation.x) * Math.min(1, deltaTime * 13);
+      const pitchSpeed = isRamming ? 22 : 14;
+      pigWaddle.rotation.x += (targetPitch - pigWaddle.rotation.x) * Math.min(1, deltaTime * pitchSpeed);
 
       // Animate Fallback Low-Poly Boar legs, head, ears & tail
       if (fallbackPigParts) {
         const { legs, headGroup, ears, tailPivot } = fallbackPigParts;
-        if (!playerGrounded) {
+        if (isRamming) {
+          // Lower head & sweep legs back during snout ram
+          headGroup.rotation.x += (0.28 - headGroup.rotation.x) * Math.min(1, deltaTime * 20);
+          headGroup.rotation.y *= Math.max(0, 1 - deltaTime * 15);
+          legs[0].rotation.x += (0.55 - legs[0].rotation.x) * Math.min(1, deltaTime * 16);
+          legs[1].rotation.x += (0.55 - legs[1].rotation.x) * Math.min(1, deltaTime * 16);
+          legs[2].rotation.x += (0.75 - legs[2].rotation.x) * Math.min(1, deltaTime * 16);
+          legs[3].rotation.x += (0.75 - legs[3].rotation.x) * Math.min(1, deltaTime * 16);
+          ears[0].rotation.z = -0.5;
+          ears[1].rotation.z = 0.5;
+        } else if (!playerGrounded) {
           legs[0].rotation.x += (-0.65 - legs[0].rotation.x) * Math.min(1, deltaTime * 12);
           legs[1].rotation.x += (-0.55 - legs[1].rotation.x) * Math.min(1, deltaTime * 12);
           legs[2].rotation.x += (0.65 - legs[2].rotation.x) * Math.min(1, deltaTime * 12);
@@ -2286,7 +2392,7 @@
           ears[0].rotation.z = -0.35;
           ears[1].rotation.z = 0.35;
         } else if (isWalking) {
-          const swingAmp = 0.72 * Math.min(1, speedRatio);
+          const swingAmp = 0.82 * Math.min(1.1, speedRatio);
           const s1 = Math.sin(walkPhase) * swingAmp;
           const s2 = -s1;
           legs[0].rotation.x = s1;
@@ -2294,9 +2400,9 @@
           legs[1].rotation.x = s2;
           legs[2].rotation.x = s2;
 
-          headGroup.rotation.x = Math.sin(walkPhase * 2) * 0.09 * Math.min(1, speedRatio);
-          headGroup.rotation.y = Math.cos(walkPhase) * 0.07 * Math.min(1, speedRatio);
-          const earFlop = Math.sin(walkPhase * 2) * 0.22 * Math.min(1, speedRatio);
+          headGroup.rotation.x = Math.sin(walkPhase * 2) * 0.13 * Math.min(1.1, speedRatio);
+          headGroup.rotation.y = Math.cos(walkPhase) * 0.1 * Math.min(1.1, speedRatio);
+          const earFlop = Math.sin(walkPhase * 2) * 0.32 * Math.min(1.1, speedRatio);
           ears[0].rotation.z = earFlop;
           ears[1].rotation.z = -earFlop;
         } else {
@@ -2308,8 +2414,8 @@
           ears[0].rotation.z *= Math.max(0, 1 - deltaTime * 10);
           ears[1].rotation.z *= Math.max(0, 1 - deltaTime * 10);
         }
-        const tailFreq = isWalking ? 18 : 6;
-        tailPivot.rotation.z = Math.sin(nowSec * tailFreq) * (isWalking ? 0.55 : 0.28);
+        const tailFreq = isRamming ? 26 : (isWalking ? 20 : 6);
+        tailPivot.rotation.z = Math.sin(nowSec * tailFreq) * (isWalking || isRamming ? 0.65 : 0.28);
       }
 
       // 5. Follow-Player DirectionalLight Shadow Box
@@ -2329,17 +2435,32 @@
         if (c.position.x > 70) c.position.x = -70;
       }
 
-      // 6. Smooth 3rd-Person Orbit Camera
+      // 6. Smooth 3rd-Person Orbit Camera with Anti-Wall-Clipping Raycast!
       camYaw += (targetCamYaw - camYaw) * Math.min(1, deltaTime * 14);
       camPitch += (targetCamPitch - camPitch) * Math.min(1, deltaTime * 14);
 
-      const targetX = playerBody.position.x;
-      const targetY = playerBody.position.y + 0.75;
-      const targetZ = playerBody.position.z;
+      camLookTarget.set(
+        playerBody.position.x,
+        playerBody.position.y + 0.82,
+        playerBody.position.z
+      );
 
-      const camX = targetX + Math.sin(camYaw) * Math.cos(camPitch) * CAM_DIST;
-      const camY = Math.max(0.65, targetY + Math.sin(camPitch) * CAM_DIST);
-      const camZ = targetZ + Math.cos(camYaw) * Math.cos(camPitch) * CAM_DIST;
+      idealCamDir.set(
+        Math.sin(camYaw) * Math.cos(camPitch),
+        Math.sin(camPitch),
+        Math.cos(camYaw) * Math.cos(camPitch)
+      ).normalize();
+
+      // Raycast from pig to desired camera position to prevent clipping into houses/obstacles
+      const safeCamDist = computeSafeCameraDistance(camLookTarget, idealCamDir, CAM_DIST);
+
+      // Fast smooth pull-in when approaching a wall, gentle smooth pull-out when clear
+      const distLerpRate = safeCamDist < currentCamDist ? 22 : 7.5;
+      currentCamDist += (safeCamDist - currentCamDist) * Math.min(1, deltaTime * distLerpRate);
+
+      const camX = camLookTarget.x + idealCamDir.x * currentCamDist;
+      const camY = Math.max(0.6, camLookTarget.y + idealCamDir.y * currentCamDist);
+      const camZ = camLookTarget.z + idealCamDir.z * currentCamDist;
 
       camera.position.set(camX, camY, camZ);
 
@@ -2352,7 +2473,6 @@
         cameraShake = 0;
       }
 
-      camLookTarget.set(targetX, targetY, targetZ);
       camera.lookAt(camLookTarget);
 
       renderer.render(scene, camera);
