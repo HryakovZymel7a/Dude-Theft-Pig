@@ -128,11 +128,11 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Virtual Joystick (Bottom Left) */
+    /* Virtual Joystick (Bottom Left — lifted slightly for comfortable full downward pull) */
     #joystick-zone {
       position: absolute;
-      left: max(14px, env(safe-area-inset-left));
-      bottom: max(14px, env(safe-area-inset-bottom));
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(22px, env(safe-area-inset-bottom));
       width: 156px;
       height: 156px;
       pointer-events: auto;
@@ -172,7 +172,7 @@
     #action-buttons {
       position: absolute;
       right: max(18px, env(safe-area-inset-right));
-      bottom: max(18px, env(safe-area-inset-bottom));
+      bottom: max(22px, env(safe-area-inset-bottom));
       display: flex;
       gap: 14px;
       align-items: flex-end;
@@ -267,8 +267,8 @@
       #joystick-zone {
         width: 138px;
         height: 138px;
-        left: 10px;
-        bottom: 12px;
+        left: 12px;
+        bottom: 18px;
       }
       #joystick-base {
         width: 114px;
@@ -280,7 +280,7 @@
       }
       #action-buttons {
         right: 12px;
-        bottom: 14px;
+        bottom: 18px;
         gap: 10px;
       }
       .action-btn {
@@ -751,7 +751,7 @@
     }
     buildRoads();
 
-    // 5 Colorful Blocky Dude Theft Wars Low-Poly Houses (registered as camera obstacles!)
+    // 5 Colorful Blocky Dude Theft Wars Low-Poly Houses (registered as camera obstacles)
     function buildHouse(x, z, rotY, width, height, depth, wallColor, roofColor) {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
@@ -804,8 +804,6 @@
 
       scene.add(group);
       group.updateMatrixWorld(true);
-
-      // Register house walls & roof for camera anti-clipping raycast
       cameraObstacles.push(walls, roof);
 
       const body = new CANNON.Body({
@@ -1441,7 +1439,7 @@
     // =========================================================================
     const PLAYER_RADIUS = 0.56;
     const PIG_TARGET_HEIGHT = 1.2;
-    const RUN_SPEED = 12.0; // Strictly uniform 12 units/sec in all directions
+    const RUN_SPEED = 14; // Fixed 14 units/sec speed in EVERY horizontal direction
 
     const playerBody = new CANNON.Body({
       mass: 6.5,
@@ -1712,27 +1710,27 @@
     loadPigModel();
 
     // =========================================================================
-    // Strict Multitouch Controls (Isolated touch.identifier per control)
+    // Strict Multitouch Controls (Identical maxRadius for X and Y -> [-1, 1])
     // =========================================================================
     const joyZone = document.getElementById('joystick-zone');
     const joyBase = document.getElementById('joystick-base');
     const joyKnob = document.getElementById('joystick-knob');
-    const JOY_MAX_RADIUS = 44;
+    const maxRadius = 44; // Strictly identical pixel radius for both X and Y axes
 
     let joystickTouchId = null;
     let joyCenterX = 0;
     let joyCenterY = 0;
-    let joyInputX = 0;
-    let joyInputY = 0;
+    let joyX = 0; // Strictly in [-1, 1]
+    let joyY = 0; // Strictly in [-1, 1]
 
     let cameraTouchId = null;
     let lastCamTouchX = 0;
     let lastCamTouchY = 0;
     let lastTouchTimestamp = 0;
 
-    let targetCamYaw = 0;
+    let targetCameraYaw = 0;
     let targetCamPitch = 0.36;
-    let camYaw = 0;
+    let cameraYaw = 0;
     let camPitch = 0.36;
     const CAM_DIST = 7.4;
     const CAM_MIN_DIST = 1.35;
@@ -1748,8 +1746,8 @@
 
     function resetJoystick() {
       joystickTouchId = null;
-      joyInputX = 0;
-      joyInputY = 0;
+      joyX = 0;
+      joyY = 0;
       updateJoystickVisual(0, 0);
     }
 
@@ -1757,22 +1755,13 @@
       let dx = clientX - joyCenterX;
       let dy = clientY - joyCenterY;
       const dist = Math.hypot(dx, dy);
-      if (dist > JOY_MAX_RADIUS) {
-        dx = (dx / dist) * JOY_MAX_RADIUS;
-        dy = (dy / dist) * JOY_MAX_RADIUS;
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
       }
-      // Reach full 1.0 magnitude uniformly in every direction at >=75% stick throw
-      const normDist = dist / JOY_MAX_RADIUS;
-      const deadzone = 0.08;
-      if (normDist < deadzone) {
-        joyInputX = 0;
-        joyInputY = 0;
-      } else {
-        const scaledMag = Math.min(1.0, (normDist - deadzone) / (0.75 - deadzone));
-        const invDist = dist > 0.0001 ? 1 / dist : 0;
-        joyInputX = dx * invDist * scaledMag;
-        joyInputY = dy * invDist * scaledMag;
-      }
+      // Strict isotropic normalization: identical maxRadius in pixels for both X and Y -> [-1, 1]
+      joyX = THREE.MathUtils.clamp(dx / maxRadius, -1, 1);
+      joyY = THREE.MathUtils.clamp(dy / maxRadius, -1, 1);
       updateJoystickVisual(dx, dy);
     }
 
@@ -1829,7 +1818,7 @@
           lastCamTouchX = t.clientX;
           lastCamTouchY = t.clientY;
 
-          targetCamYaw -= dx * 0.0068;
+          targetCameraYaw -= dx * 0.0068;
           targetCamPitch = THREE.MathUtils.clamp(
             targetCamPitch + dy * 0.0052,
             CAM_MIN_PITCH,
@@ -1888,7 +1877,7 @@
       const dy = e.clientY - lastMouseY;
       lastMouseX = e.clientX;
       lastMouseY = e.clientY;
-      targetCamYaw -= dx * 0.006;
+      targetCameraYaw -= dx * 0.006;
       targetCamPitch = THREE.MathUtils.clamp(
         targetCamPitch + dy * 0.005,
         CAM_MIN_PITCH,
@@ -1996,8 +1985,8 @@
       playerBody.wakeUp();
       const dirX = Math.sin(pigYaw);
       const dirZ = Math.cos(pigYaw);
-      playerBody.velocity.x = dirX * 24.0;
-      playerBody.velocity.z = dirZ * 24.0;
+      playerBody.velocity.x = dirX * 26.0;
+      playerBody.velocity.z = dirZ * 26.0;
       if (playerGrounded || coyoteTimer > 0) {
         playerBody.velocity.y = Math.max(playerBody.velocity.y, 4.2);
       }
@@ -2043,7 +2032,7 @@
       playerBody.position.set(0, 1.4, 2.0);
       playerBody.velocity.set(0, 0, 0);
       pigYaw = Math.PI;
-      targetCamYaw = 0;
+      targetCameraYaw = 0;
       currentCamDist = CAM_DIST;
       chaosScore = 0;
       scoreEl.textContent = '0';
@@ -2055,11 +2044,11 @@
     spawnAllProps();
 
     // =========================================================================
-    // Reusable Math & Camera Anti-Clipping Raycaster Objects (Zero GC)
+    // Reusable Math & Camera Anti-Clipping Raycaster Objects
     // =========================================================================
     const WORLD_UP = new THREE.Vector3(0, 1, 0);
-    const cameraForward = new THREE.Vector3();
-    const cameraRight = new THREE.Vector3();
+    const forward = new THREE.Vector3();
+    const right = new THREE.Vector3();
     const moveDir = new THREE.Vector3();
 
     const camLookTarget = new THREE.Vector3();
@@ -2068,24 +2057,9 @@
     const rayOrigin = new THREE.Vector3();
     const camRaycaster = new THREE.Raycaster();
 
-    // Position camera cleanly before the very first frame so getWorldDirection is valid
-    function initCameraPosition() {
-      camLookTarget.set(playerBody.position.x, playerBody.position.y + 0.85, playerBody.position.z);
-      camera.position.set(
-        camLookTarget.x + Math.sin(camYaw) * Math.cos(camPitch) * CAM_DIST,
-        camLookTarget.y + Math.sin(camPitch) * CAM_DIST,
-        camLookTarget.z + Math.cos(camYaw) * Math.cos(camPitch) * CAM_DIST
-      );
-      camera.lookAt(camLookTarget);
-      camera.updateMatrixWorld(true);
-    }
-    initCameraPosition();
-
-    // Multi-ray anti-clipping check from pig to desired camera position
     function computeSafeCameraDistance(origin, dirToCam, maxDist) {
       let safeDist = maxDist;
 
-      // Build perpendicular horizontal offset for 3-ray fan (center, left, right) to avoid wall-corner clipping
       raySideAxis.crossVectors(dirToCam, WORLD_UP);
       if (raySideAxis.lengthSq() > 1e-6) {
         raySideAxis.normalize();
@@ -2189,58 +2163,47 @@
         }
       }
 
-      // 2. Movement strictly relative to horizontal Camera Look Direction (normalized!)
-      let inX = joyInputX;
-      let inY = joyInputY;
+      // Smoothly update camera horizontal yaw BEFORE movement calculation
+      cameraYaw += (targetCameraYaw - cameraYaw) * Math.min(1, deltaTime * 14);
+      camPitch += (targetCamPitch - camPitch) * Math.min(1, deltaTime * 14);
 
-      if (keys['KeyW'] || keys['ArrowUp']) inY -= 1;
-      if (keys['KeyS'] || keys['ArrowDown']) inY += 1;
-      if (keys['KeyA'] || keys['ArrowLeft']) inX -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) inX += 1;
+      // 2. Movement strictly from horizontal cameraYaw angle (pitch-independent)
+      let inputX = joyX;
+      let inputY = joyY;
 
-      const rawMag = Math.hypot(inX, inY);
-      const inputMag = Math.min(1.0, rawMag);
+      if (keys['KeyW'] || keys['ArrowUp']) inputY -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) inputY += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) inputX -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) inputX += 1;
 
-      // Compute horizontal cameraForward & cameraRight with Y = 0 and mandatory .normalize()
-      camera.getWorldDirection(cameraForward);
-      cameraForward.y = 0;
-      if (cameraForward.lengthSq() < 1e-6) {
-        cameraForward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-      }
-      cameraForward.normalize();
+      // Exact unit-length horizontal camera basis derived purely from cameraYaw (pitch-independent!)
+      const angle = cameraYaw;
+      forward.set(-Math.sin(angle), 0, -Math.cos(angle));
+      right.set(Math.cos(angle), 0, -Math.sin(angle));
 
-      cameraRight.crossVectors(cameraForward, WORLD_UP);
-      cameraRight.y = 0;
-      cameraRight.normalize();
+      // moveDir = forward * (-joyY) + right * joyX
+      moveDir.set(0, 0, 0)
+        .addScaledVector(forward, -inputY)
+        .addScaledVector(right, inputX);
 
-      moveDir.set(0, 0, 0);
-      if (inputMag > 0.01) {
-        // Combine joystick/keyboard axes along horizontal camera basis
-        moveDir
-          .addScaledVector(cameraForward, -inY)
-          .addScaledVector(cameraRight, inX);
-        moveDir.y = 0;
+      const isMovingInput = moveDir.length() > 0.1;
+      if (isMovingInput) {
+        moveDir.normalize();
 
-        // Mandatory final vector normalization so speed is IDENTICAL in EVERY direction!
-        if (moveDir.lengthSq() > 1e-6) {
-          moveDir.normalize();
-
-          const desiredYaw = Math.atan2(moveDir.x, moveDir.z);
-          const diff = ((desiredYaw - pigYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-          pigYaw += diff * Math.min(1, deltaTime * 15);
-        }
+        const desiredYaw = Math.atan2(moveDir.x, moveDir.z);
+        const diff = ((desiredYaw - pigYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        pigYaw += diff * Math.min(1, deltaTime * 15);
       }
 
-      // Directly set uniform 12 units/sec velocity along normalized moveDir
+      // Set exact fixed speed of 14 units/sec in ANY direction when moveDir.length() > 0.1
       playerBody.wakeUp();
       if (isRamming) {
-        playerBody.velocity.x = Math.sin(pigYaw) * 24.0;
-        playerBody.velocity.z = Math.cos(pigYaw) * 24.0;
+        playerBody.velocity.x = Math.sin(pigYaw) * 26.0;
+        playerBody.velocity.z = Math.cos(pigYaw) * 26.0;
       } else if (knockbackTimer <= 0) {
-        if (inputMag > 0.01 && moveDir.lengthSq() > 0.5) {
-          const speed = RUN_SPEED * inputMag;
-          playerBody.velocity.x = moveDir.x * speed;
-          playerBody.velocity.z = moveDir.z * speed;
+        if (isMovingInput) {
+          playerBody.velocity.x = moveDir.x * 14;
+          playerBody.velocity.z = moveDir.z * 14;
         } else {
           const brake = Math.exp(-(playerGrounded ? 18 : 3) * deltaTime);
           playerBody.velocity.x *= brake;
@@ -2287,8 +2250,8 @@
       pigRoot.rotation.y = pigYaw;
 
       const horizSpeed = Math.hypot(playerBody.velocity.x, playerBody.velocity.z);
-      const isWalking = playerGrounded && (horizSpeed > 0.45 || inputMag > 0.1);
-      const speedRatio = Math.min(1.5, Math.max(horizSpeed / RUN_SPEED, inputMag));
+      const isWalking = playerGrounded && (horizSpeed > 0.45 || isMovingInput);
+      const speedRatio = Math.min(1.5, Math.max(horizSpeed / RUN_SPEED, isMovingInput ? 1.0 : 0));
 
       if (!playerGrounded && playerBody.velocity.y > 1.5) {
         switchAnim('jump');
@@ -2309,9 +2272,8 @@
         mixer.update(deltaTime);
       }
 
-      // Noticeable, comical run bounce (up-down) + side-to-side waddle + Ram snout headbutt!
+      // Noticeable, comical run bounce (up-down) + side-to-side waddle + Ram snout headbutt
       if (isRamming) {
-        // Charge posture: lean forward as if striking with snout, slight lunge & burst stretch
         pigWaddle.rotation.z *= Math.max(0, 1 - deltaTime * 16);
         pigWaddle.rotation.y *= Math.max(0, 1 - deltaTime * 16);
         pigWaddle.position.y += (0.09 - pigWaddle.position.y) * Math.min(1, deltaTime * 18);
@@ -2320,10 +2282,9 @@
         pigWaddle.scale.y += (0.92 - pigWaddle.scale.y) * Math.min(1, deltaTime * 16);
         pigWaddle.scale.z += (1.18 - pigWaddle.scale.z) * Math.min(1, deltaTime * 16);
       } else if (isWalking) {
-        walkPhase += deltaTime * (13.0 + speedRatio * 8.0);
+        walkPhase += deltaTime * (13.5 + speedRatio * 8.0);
         const amp = Math.min(1.15, speedRatio);
 
-        // Exaggerated, playful cartoon pig hop + pronounced side-to-side roll & yaw wiggle
         const bounce = Math.abs(Math.sin(walkPhase));
         const targetHopY = bounce * 0.21 * amp;
         const targetRollZ = Math.sin(walkPhase) * 0.24 * amp;
@@ -2334,7 +2295,6 @@
         pigWaddle.rotation.z += (targetRollZ - pigWaddle.rotation.z) * Math.min(1, deltaTime * 20);
         pigWaddle.rotation.y += (targetWiggleY - pigWaddle.rotation.y) * Math.min(1, deltaTime * 18);
 
-        // Bouncy squash-and-stretch synced with every hop
         const stretch = 1 + (bounce - 0.45) * 0.14 * amp;
         const squash = 1 - (bounce - 0.45) * 0.09 * amp;
         pigWaddle.scale.set(squash, stretch, squash);
@@ -2359,7 +2319,6 @@
         pigWaddle.scale.z += ((1 - breath * 0.5) - pigWaddle.scale.z) * Math.min(1, deltaTime * 10);
       }
 
-      // Forward pitch tilt: strong snout headbutt during Ram (+0.42 rad), lively gallop bob during run
       let targetPitch = 0;
       if (isRamming) {
         targetPitch = 0.42;
@@ -2371,11 +2330,9 @@
       const pitchSpeed = isRamming ? 22 : 14;
       pigWaddle.rotation.x += (targetPitch - pigWaddle.rotation.x) * Math.min(1, deltaTime * pitchSpeed);
 
-      // Animate Fallback Low-Poly Boar legs, head, ears & tail
       if (fallbackPigParts) {
         const { legs, headGroup, ears, tailPivot } = fallbackPigParts;
         if (isRamming) {
-          // Lower head & sweep legs back during snout ram
           headGroup.rotation.x += (0.28 - headGroup.rotation.x) * Math.min(1, deltaTime * 20);
           headGroup.rotation.y *= Math.max(0, 1 - deltaTime * 15);
           legs[0].rotation.x += (0.55 - legs[0].rotation.x) * Math.min(1, deltaTime * 16);
@@ -2435,10 +2392,7 @@
         if (c.position.x > 70) c.position.x = -70;
       }
 
-      // 6. Smooth 3rd-Person Orbit Camera with Anti-Wall-Clipping Raycast!
-      camYaw += (targetCamYaw - camYaw) * Math.min(1, deltaTime * 14);
-      camPitch += (targetCamPitch - camPitch) * Math.min(1, deltaTime * 14);
-
+      // 6. Smooth 3rd-Person Orbit Camera with Anti-Wall-Clipping Raycast
       camLookTarget.set(
         playerBody.position.x,
         playerBody.position.y + 0.82,
@@ -2446,15 +2400,12 @@
       );
 
       idealCamDir.set(
-        Math.sin(camYaw) * Math.cos(camPitch),
+        Math.sin(cameraYaw) * Math.cos(camPitch),
         Math.sin(camPitch),
-        Math.cos(camYaw) * Math.cos(camPitch)
+        Math.cos(cameraYaw) * Math.cos(camPitch)
       ).normalize();
 
-      // Raycast from pig to desired camera position to prevent clipping into houses/obstacles
       const safeCamDist = computeSafeCameraDistance(camLookTarget, idealCamDir, CAM_DIST);
-
-      // Fast smooth pull-in when approaching a wall, gentle smooth pull-out when clear
       const distLerpRate = safeCamDist < currentCamDist ? 22 : 7.5;
       currentCamDist += (safeCamDist - currentCamDist) * Math.min(1, deltaTime * distLerpRate);
 
