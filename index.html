@@ -1027,8 +1027,56 @@
       });
     }
 
+    function loadSmartCharacterTexture(url) {
+      return new Promise((resolve) => {
+        textureLoader.load(
+          url,
+          (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            // Inspect PNG alpha/colors on a tiny canvas to detect Minecraft-style skin layout & flipY
+            try {
+              const img = tex.image;
+              if (img && img.width && img.height) {
+                const c = document.createElement('canvas');
+                c.width = img.width;
+                c.height = img.height;
+                const ctx = c.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const data = ctx.getImageData(0, 0, c.width, c.height).data;
+                let topOpaque = 0;
+                let botOpaque = 0;
+                const halfH = Math.floor(c.height / 2);
+                for (let y = 0; y < c.height; y++) {
+                  for (let x = 0; x < c.width; x++) {
+                    const a = data[(y * c.width + x) * 4 + 3];
+                    if (a > 20) {
+                      if (y < halfH) topOpaque++;
+                      else botOpaque++;
+                    }
+                  }
+                }
+                // Standard Kenney Blocky Character skins have head/torso UVs in top half (requires flipY = true)
+                tex.flipY = topOpaque >= botOpaque;
+              } else {
+                tex.flipY = true;
+              }
+            } catch (_) {
+              tex.flipY = true;
+            }
+            tex.needsUpdate = true;
+            resolve(tex);
+          },
+          undefined,
+          () => resolve(null)
+        );
+      });
+    }
+
     const colormapPromise = loadKenneyTexture('./models/colormap.png');
-    const charTexturePromise = loadKenneyTexture('./models/texture-a.png');
+    const charTextureAPromise = loadSmartCharacterTexture('./models/texture-a.png');
+    const charTextureBPromise = loadSmartCharacterTexture('./models/texture-b.png').then(
+      (t) => t || charTextureAPromise
+    );
 
     function getJuicyFallbackColor(category, subType, meshName, meshIndex, relY) {
       const n = (meshName || '').toLowerCase();
@@ -1099,7 +1147,9 @@
     }
 
     async function applyKenneySkin(root, category, subType = '') {
-      const tex = category === 'character' ? await charTexturePromise : await colormapPromise;
+      const externalTex = category === 'character'
+        ? await (subType === 'b' ? charTextureBPromise : charTextureAPromise)
+        : await colormapPromise;
 
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
@@ -1117,18 +1167,28 @@
         const relY = ((meshBox.min.y + meshBox.max.y) * 0.5 - minY) / height;
 
         const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        const newMats = oldMats.map(() => {
-          if (tex) {
-            // Apply loaded colormap.png / texture-a.png cleanly!
+        const newMats = oldMats.map((m) => {
+          // 1. If GLB already has its own embedded texture (like Kenney Blocky Characters), keep it & brighten it!
+          if (m && m.map) {
+            m.map.colorSpace = THREE.SRGBColorSpace;
+            m.map.needsUpdate = true;
             return new THREE.MeshLambertMaterial({
-              map: tex,
-              color: 0xffffff
+              map: m.map,
+              color: 0xffffff,
+              alphaTest: 0.1
             });
-          } else {
-            // Texture missing -> vivid Dude Theft Wars palette so nothing is ever white!
-            const hex = getJuicyFallbackColor(category, subType, obj.name, meshIdx, relY);
-            return new THREE.MeshLambertMaterial({ color: hex });
           }
+          // 2. Otherwise apply external colormap.png or texture-a.png / texture-b.png
+          if (externalTex) {
+            return new THREE.MeshLambertMaterial({
+              map: externalTex,
+              color: 0xffffff,
+              alphaTest: 0.1
+            });
+          }
+          // 3. Fallback: vivid Dude Theft Wars colors so nothing is ever white or black!
+          const hex = getJuicyFallbackColor(category, subType, obj.name, meshIdx, relY);
+          return new THREE.MeshLambertMaterial({ color: hex });
         });
 
         obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
