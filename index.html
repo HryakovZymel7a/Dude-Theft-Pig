@@ -1110,7 +1110,8 @@
       return a;
     }
 
-    // Ram sound kept; regular oink completely disabled per user request
+    // Real MP3 SFX: instant jump oink (starts at 0.25s), ram roar, shoot, explosion, siren, engine
+    const sfxOink = createAudioEl('./audio/oink.mp3', false, 0.82);
     const sfxRoar = createAudioEl('./audio/roar.mp3', false, 0.85);
     const sfxShootBase = createAudioEl('./audio/shoot.mp3', false, 0.72);
     const sfxExplosionBase = createAudioEl('./audio/explosion.mp3', false, 0.88);
@@ -1118,12 +1119,13 @@
     const sfxEngine = createAudioEl('./audio/engine.mp3', true, 0.0);
 
     let audioUnlocked = false;
+    let oinkStopTimer = null;
 
     function unlockAllAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
       // Unlock one-shot sounds only (never auto-start looped siren/engine during unlock)
-      const list = [sfxRoar, sfxShootBase, sfxExplosionBase];
+      const list = [sfxOink, sfxRoar, sfxShootBase, sfxExplosionBase];
       for (const el of list) {
         try {
           el.muted = true;
@@ -1153,6 +1155,25 @@
 
     function ensureAudio() {
       unlockAllAudio();
+    }
+
+    // Play jump oink immediately by skipping the initial 0.25s silence in ./audio/oink.mp3
+    function playJumpOink() {
+      if (!soundEnabled) return;
+      unlockAllAudio();
+      try {
+        clearTimeout(oinkStopTimer);
+        sfxOink.pause();
+        sfxOink.currentTime = 0.25;
+        sfxOink.volume = 0.82;
+        sfxOink.play().catch(() => {});
+        oinkStopTimer = setTimeout(() => {
+          try {
+            sfxOink.pause();
+            sfxOink.currentTime = 0.25;
+          } catch (_) {}
+        }, 1050);
+      } catch (_) {}
     }
 
     function playClonedOneShot(baseAudio, volume = 0.8) {
@@ -1298,20 +1319,29 @@
 
     let gameState = 'MENU'; // 'MENU' | 'PLAYING' | 'PAUSED'
 
+    const VALID_SKIN_IDS = new Set(['pink', 'fat', 'boar', 'gold']);
     let savedSkinState = {
       chaosScore: 0,
-      unlockedSkins: ['default'],
-      equippedSkin: 'default'
+      unlockedSkins: ['pink'],
+      equippedSkin: 'pink'
     };
     try {
       const rawSk = JSON.parse(localStorage.getItem(STORAGE_KEY_SKINS) || 'null');
       if (rawSk && typeof rawSk === 'object') {
         savedSkinState.chaosScore = Math.max(0, Number(rawSk.chaosScore) || 0);
         if (Array.isArray(rawSk.unlockedSkins) && rawSk.unlockedSkins.length > 0) {
-          savedSkinState.unlockedSkins = Array.from(new Set(['default', ...rawSk.unlockedSkins]));
+          const migrated = rawSk.unlockedSkins.map((id) => {
+            if (id === 'default') return 'pink';
+            if (id === 'king') return 'gold';
+            return id;
+          }).filter((id) => VALID_SKIN_IDS.has(id));
+          savedSkinState.unlockedSkins = Array.from(new Set(['pink', ...migrated]));
         }
         if (typeof rawSk.equippedSkin === 'string') {
-          savedSkinState.equippedSkin = rawSk.equippedSkin;
+          let eq = rawSk.equippedSkin;
+          if (eq === 'default') eq = 'pink';
+          if (eq === 'king') eq = 'gold';
+          savedSkinState.equippedSkin = VALID_SKIN_IDS.has(eq) ? eq : 'pink';
         }
       }
     } catch (_) {}
@@ -1463,96 +1493,7 @@
       });
     }
 
-    // Load all 7 Kenney character textures with UV-verified flipY, opaque skin backing & SRGBColorSpace
-    const CHARACTER_TEXTURE_URLS = [
-      './models/texture-a.png',
-      './models/texture-b.png',
-      './models/texture-c.png',
-      './models/texture-d.png',
-      './models/texture-e.png',
-      './models/texture-j.png',
-      './models/texture-l.png'
-    ];
-
-    function loadImageElement(url) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = url;
-      });
-    }
-
-    async function loadCharacterSkinEntry(url) {
-      // Try exact ./models/texture-*.png path first, plus ./models/Textures/ fallback if zipped in subfolder
-      let img = await loadImageElement(url);
-      if (!img) {
-        const altUrl = url.replace('./models/', './models/Textures/');
-        img = await loadImageElement(altUrl);
-      }
-      if (!img || !img.width || !img.height) {
-        return { url, entry: null };
-      }
-
-      const w = img.width;
-      const h = img.height;
-
-      // Raw pixel data for exact UV alpha hit-testing
-      const rawCanvas = document.createElement('canvas');
-      rawCanvas.width = w;
-      rawCanvas.height = h;
-      const rawCtx = rawCanvas.getContext('2d');
-      rawCtx.drawImage(img, 0, 0);
-      let rawData = null;
-      try {
-        rawData = rawCtx.getImageData(0, 0, w, h).data;
-      } catch (_) {}
-
-      // Composite skin over warm skin-tone base so transparent padding NEVER renders black (0,0,0)
-      const solidCanvas = document.createElement('canvas');
-      solidCanvas.width = w;
-      solidCanvas.height = h;
-      const sCtx = solidCanvas.getContext('2d');
-      sCtx.fillStyle = '#f3c69f';
-      sCtx.fillRect(0, 0, w, h);
-      sCtx.drawImage(img, 0, 0);
-
-      // Pre-build both flipY = true and flipY = false CanvasTextures
-      const texFlipTrue = new THREE.CanvasTexture(solidCanvas);
-      texFlipTrue.flipY = true;
-      texFlipTrue.colorSpace = THREE.SRGBColorSpace;
-      texFlipTrue.magFilter = THREE.NearestFilter;
-      texFlipTrue.minFilter = THREE.NearestFilter;
-      texFlipTrue.needsUpdate = true;
-
-      const texFlipFalse = new THREE.CanvasTexture(solidCanvas);
-      texFlipFalse.flipY = false;
-      texFlipFalse.colorSpace = THREE.SRGBColorSpace;
-      texFlipFalse.magFilter = THREE.NearestFilter;
-      texFlipFalse.minFilter = THREE.NearestFilter;
-      texFlipFalse.needsUpdate = true;
-
-      return {
-        url,
-        entry: { url, w, h, rawData, texFlipTrue, texFlipFalse }
-      };
-    }
-
     const colormapPromise = loadKenneyTexture('./models/colormap.png');
-    const characterTexturesPromise = Promise.all(
-      CHARACTER_TEXTURE_URLS.map((u) => loadCharacterSkinEntry(u))
-    ).then((items) => {
-      const byUrl = new Map();
-      const validList = [];
-      for (const item of items) {
-        if (item.entry) {
-          byUrl.set(item.url, item.entry);
-          validList.push(item.entry);
-        }
-      }
-      return { byUrl, validList };
-    });
 
     function getJuicyFallbackColor(category, subType, meshName, meshIndex, relY) {
       const n = (meshName || '').toLowerCase();
@@ -1623,93 +1564,6 @@
     }
 
     async function applyKenneySkin(root, category, subType = '') {
-      // STRICT GUARD: colormap.png is NEVER applied to characters!
-      if (category === 'character') {
-        const { byUrl, validList } = await characterTexturesPromise;
-        let chosenEntry = null;
-
-        if (subType === 'police') {
-          const policePool = [
-            byUrl.get('./models/texture-b.png'),
-            byUrl.get('./models/texture-l.png')
-          ].filter(Boolean);
-          if (policePool.length > 0) {
-            chosenEntry = policePool[Math.floor(Math.random() * policePool.length)];
-          } else if (validList.length > 0) {
-            chosenEntry = validList[0];
-          }
-        } else if (validList.length > 0) {
-          chosenEntry = validList[Math.floor(Math.random() * validList.length)];
-        }
-
-        // Determine whether flipY = true or flipY = false maps character UVs onto opaque skin/clothes pixels
-        let chosenTex = null;
-        if (chosenEntry) {
-          let hitsFlipTrue = 0;
-          let hitsFlipFalse = 0;
-          if (chosenEntry.rawData) {
-            const { w, h, rawData } = chosenEntry;
-            root.traverse((obj) => {
-              if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes || !obj.geometry.attributes.uv) return;
-              const uvAttr = obj.geometry.attributes.uv;
-              const step = Math.max(1, Math.floor(uvAttr.count / 120));
-              for (let i = 0; i < uvAttr.count; i += step) {
-                const u = uvAttr.getX(i);
-                const v = uvAttr.getY(i);
-                const px = Math.min(w - 1, Math.max(0, Math.floor((((u % 1) + 1) % 1) * w)));
-                const vNorm = ((v % 1) + 1) % 1;
-                const pyTrue = Math.min(h - 1, Math.max(0, Math.floor((1 - vNorm) * h)));
-                const pyFalse = Math.min(h - 1, Math.max(0, Math.floor(vNorm * h)));
-                const idxT = (pyTrue * w + px) * 4;
-                const idxF = (pyFalse * w + px) * 4;
-                if (rawData[idxT + 3] > 128 && (rawData[idxT] + rawData[idxT + 1] + rawData[idxT + 2]) > 30) hitsFlipTrue++;
-                if (rawData[idxF + 3] > 128 && (rawData[idxF] + rawData[idxF + 1] + rawData[idxF + 2]) > 30) hitsFlipFalse++;
-              }
-            });
-          }
-          chosenTex = hitsFlipTrue >= hitsFlipFalse ? chosenEntry.texFlipTrue : chosenEntry.texFlipFalse;
-        }
-
-        root.updateMatrixWorld(true);
-        const rootBox = new THREE.Box3().setFromObject(root);
-        const minY = rootBox.min.y;
-        const height = Math.max(0.01, rootBox.max.y - rootBox.min.y);
-
-        let meshIdx = 0;
-        root.traverse((obj) => {
-          if (!obj.isMesh) return;
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          obj.frustumCulled = false;
-
-          // Strip any dark vertex colors embedded in GLB so skin texture renders at full brightness
-          if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color) {
-            obj.geometry.deleteAttribute('color');
-          }
-
-          const meshBox = new THREE.Box3().setFromObject(obj);
-          const relY = ((meshBox.min.y + meshBox.max.y) * 0.5 - minY) / height;
-
-          const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          const newMats = oldMats.map(() => {
-            if (chosenTex) {
-              const charMat = new THREE.MeshLambertMaterial({
-                map: chosenTex,
-                color: 0xffffff
-              });
-              charMat.metalness = 0;
-              return charMat;
-            }
-            const hex = getJuicyFallbackColor('character', subType === 'police' ? 'a' : subType, obj.name, meshIdx, relY);
-            return new THREE.MeshLambertMaterial({ color: hex });
-          });
-
-          obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
-          meshIdx++;
-        });
-        return;
-      }
-
       // Non-character Kenney props (cars, buildings, trees, fences, furniture, weapons) use colormap.png
       const mapTex = await colormapPromise;
 
@@ -1745,11 +1599,13 @@
       });
     }
 
-    // Paint ./models/pig.glb bright juicy pink (body: 0xff85a2, snout & hooves: 0xd95f7c, metalness: 0, roughness: 0.8)
-    function preparePigMaterials(root) {
-      const PIG_BODY_PINK = 0xff85a2;
-      const PIG_ACCENT_PINK = 0xd95f7c; // Snout & hooves
-      const PIG_EYE_DARK = 0x1e293b;
+    // Style pig skin GLB models:
+    //  - 'pink': bright pink 0xff85a2 + snout/hooves 0xd95f7c (metalness 0, roughness 0.8)
+    //  - 'gold': gleaming royal gold 0xffd700 + amber accents 0xf59e0b
+    //  - 'fat' (pig_fat.glb) / 'boar' (boar_wild.glb): keep own textures/colors bright & clean, or apply rich fallback tint
+    function preparePigMaterials(root, skinId = 'pink') {
+      const isGold = skinId === 'gold';
+      const isPink = skinId === 'pink';
 
       root.updateMatrixWorld(true);
       const rootBox = new THREE.Box3().setFromObject(root);
@@ -1772,7 +1628,64 @@
         return s.includes('eye') || s.includes('pupil') || s.includes('глаз');
       };
 
+      const isTuskByName = (str) => {
+        const s = (str || '').toLowerCase();
+        return s.includes('tusk') || s.includes('fang') || s.includes('teeth') || s.includes('клык');
+      };
+
       const tmpV = new THREE.Vector3();
+
+      // For pig_fat.glb and boar_wild.glb, preserve embedded textures/colors while preventing dark metalness
+      if (!isPink && !isGold) {
+        const fallbackBody = skinId === 'boar' ? 0x6b4423 : 0xff9bb3;
+        const fallbackAccent = skinId === 'boar' ? 0x3f2614 : 0xd95f7c;
+
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.frustumCulled = false;
+
+          const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const newMats = oldMats.map((m) => {
+            if (m && m.map) {
+              m.map.colorSpace = THREE.SRGBColorSpace;
+              m.map.needsUpdate = true;
+              const clonedMat = m.clone();
+              if ('metalness' in clonedMat) clonedMat.metalness = 0;
+              if ('roughness' in clonedMat) clonedMat.roughness = 0.8;
+              return clonedMat;
+            }
+            if (m && m.color) {
+              const lum = m.color.r + m.color.g + m.color.b;
+              if (lum > 0.12 && lum < 2.92) {
+                return new THREE.MeshStandardMaterial({
+                  color: m.color.clone(),
+                  metalness: 0,
+                  roughness: 0.8
+                });
+              }
+            }
+            let col = fallbackBody;
+            if (isEyeByName(obj.name) || (m && isEyeByName(m.name))) col = 0x1e293b;
+            else if (isTuskByName(obj.name) || (m && isTuskByName(m.name))) col = 0xfef9c3;
+            else if (isAccentByName(obj.name) || (m && isAccentByName(m.name))) col = fallbackAccent;
+            return new THREE.MeshStandardMaterial({
+              color: col,
+              metalness: 0,
+              roughness: 0.8
+            });
+          });
+          obj.material = Array.isArray(obj.material) ? newMats : newMats[0];
+        });
+        return;
+      }
+
+      const bodyColor = isGold ? 0xffd700 : 0xff85a2;
+      const accentColor = isGold ? 0xd97706 : 0xd95f7c;
+      const eyeColor = 0x1e293b;
+      const matMetalness = isGold ? 0.45 : 0;
+      const matRoughness = isGold ? 0.28 : 0.8;
 
       root.traverse((obj) => {
         if (!obj.isMesh) return;
@@ -1784,7 +1697,7 @@
         const meshCenter = meshBox.getCenter(new THREE.Vector3());
         const meshSize = meshBox.getSize(new THREE.Vector3());
         const relY = (meshCenter.y - minY) / height;
-        const frontDist = (maxZ - meshCenter.z) / depth; // 0 = very front tip (snout), 1 = rear tail
+        const frontDist = (maxZ - meshCenter.z) / depth;
 
         const oldMats = Array.isArray(obj.material) ? obj.material : [obj.material];
         const geo = obj.geometry;
@@ -1794,14 +1707,13 @@
 
         const newMats = oldMats.map((m, matIdx) => {
           const matName = m ? m.name : '';
-          let targetColor = PIG_BODY_PINK;
+          let targetColor = bodyColor;
 
           if (isEyeByName(obj.name) || isEyeByName(matName)) {
-            targetColor = PIG_EYE_DARK;
+            targetColor = eyeColor;
           } else if (isAccentByName(obj.name) || isAccentByName(matName)) {
-            targetColor = PIG_ACCENT_PINK;
+            targetColor = accentColor;
           } else if (groups.length > 1 && posAttr) {
-            // Multi-material single-mesh GLB: inspect average vertex position of this material group
             let sumY = 0;
             let sumZ = 0;
             let count = 0;
@@ -1822,24 +1734,23 @@
               const avgRelY = (sumY / count - minY) / height;
               const avgFrontDist = (maxZ - sumZ / count) / depth;
               if (avgRelY < 0.16) {
-                targetColor = PIG_ACCENT_PINK; // Hooves at bottom
+                targetColor = accentColor;
               } else if (avgFrontDist < 0.14 && avgRelY < 0.68) {
-                targetColor = PIG_ACCENT_PINK; // Snout at front
+                targetColor = accentColor;
               }
             }
           } else {
-            // Separate sub-meshes: detect hooves at bottom or snout at front
             if (relY < 0.16 && meshSize.y < height * 0.32) {
-              targetColor = PIG_ACCENT_PINK; // Hooves
+              targetColor = accentColor;
             } else if (frontDist < 0.14 && relY < 0.68 && meshSize.z < depth * 0.35) {
-              targetColor = PIG_ACCENT_PINK; // Snout
+              targetColor = accentColor;
             }
           }
 
           return new THREE.MeshStandardMaterial({
             color: targetColor,
-            metalness: 0,
-            roughness: 0.8
+            metalness: matMetalness,
+            roughness: matRoughness
           });
         });
 
@@ -2455,28 +2366,192 @@
       return g;
     }
 
-    function createFallbackPedestrian(variant) {
-      const g = new THREE.Group();
-      const shirtColor = variant === 'a' ? 0xef4444 : 0x8b5cf6;
-      const pantsColor = variant === 'a' ? 0x1e3a8a : 0x334155;
-      const skinMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
-      const shirtMat = new THREE.MeshLambertMaterial({ color: shirtColor });
-      const pantsMat = new THREE.MeshLambertMaterial({ color: pantsColor });
+    // =========================================================================
+    // Procedural Funny Dude Theft Wars Style Blocky Humans (Citizens, Farmers, Cops)
+    // =========================================================================
+    const DUDE_CITIZEN_PALETTES = [
+      { shirt: 0xef4444, pants: 0x1d4ed8, hat: 0xfacc15, shoe: 0xf8fafc, skin: 0xffcfa3 },
+      { shirt: 0xfacc15, pants: 0x334155, hat: 0xef4444, shoe: 0x111827, skin: 0xf4be8d },
+      { shirt: 0x22c55e, pants: 0x1e3a8a, hat: 0xf97316, shoe: 0xf8fafc, skin: 0xffd7b0 },
+      { shirt: 0xf97316, pants: 0x0f172a, hat: 0x38bdf8, shoe: 0xfef08a, skin: 0xe6ab7a },
+      { shirt: 0xa855f7, pants: 0x1e293b, hat: 0xec4899, shoe: 0xffffff, skin: 0xffcfa3 }
+    ];
 
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.24), pantsMat);
-      legL.position.set(-0.14, 0.36, 0);
-      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.72, 0.24), pantsMat);
-      legR.position.set(0.14, 0.36, 0);
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.64, 0.3), shirtMat);
-      torso.position.y = 1.02;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), skinMat);
-      head.position.y = 1.56;
-      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.18), shirtMat);
-      armL.position.set(-0.37, 1.02, 0);
-      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.18), shirtMat);
-      armR.position.set(0.37, 1.02, 0);
-      g.add(legL, legR, torso, head, armL, armR);
-      return g;
+    const DUDE_FARMER_PALETTES = [
+      { shirt: 0x16a34a, overalls: 0x2563eb, hat: 0xfde047, band: 0xdc2626, skin: 0xf6c391 },
+      { shirt: 0xeab308, overalls: 0x1d4ed8, hat: 0xfcd34d, band: 0x15803d, skin: 0xffcfa3 },
+      { shirt: 0xdc2626, overalls: 0x1e40af, hat: 0xfef08a, band: 0x92400e, skin: 0xebb17d }
+    ];
+
+    function createDudeHuman(role = 'citizen', paletteIdx = 0) {
+      const root = new THREE.Group();
+      const isPolice = role === 'police';
+      const isFarmer = role === 'farmer';
+
+      let shirtHex, pantsHex, shoeHex, skinHex, hatHex, bandHex;
+      if (isPolice) {
+        shirtHex = 0x1d4ed8;
+        pantsHex = 0x0f172a;
+        shoeHex = 0x111827;
+        skinHex = 0xffcfa3;
+        hatHex = 0x1e3a8a;
+        bandHex = 0xfacc15;
+      } else if (isFarmer) {
+        const fp = DUDE_FARMER_PALETTES[paletteIdx % DUDE_FARMER_PALETTES.length];
+        shirtHex = fp.shirt;
+        pantsHex = fp.overalls;
+        shoeHex = 0x78350f;
+        skinHex = fp.skin;
+        hatHex = fp.hat;
+        bandHex = fp.band;
+      } else {
+        const cp = DUDE_CITIZEN_PALETTES[paletteIdx % DUDE_CITIZEN_PALETTES.length];
+        shirtHex = cp.shirt;
+        pantsHex = cp.pants;
+        shoeHex = cp.shoe;
+        skinHex = cp.skin;
+        hatHex = cp.hat;
+        bandHex = 0xffffff;
+      }
+
+      const skinMat = new THREE.MeshLambertMaterial({ color: skinHex });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: shirtHex });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: pantsHex });
+      const shoeMat = new THREE.MeshLambertMaterial({ color: shoeHex });
+      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const darkMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+      const hatMat = new THREE.MeshLambertMaterial({ color: hatHex });
+      const accentMat = new THREE.MeshLambertMaterial({ color: bandHex });
+
+      // 1. Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.58, 0.28), shirtMat);
+      torso.position.set(0, 0.14, 0);
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      root.add(torso);
+
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.30), darkMat);
+      belt.position.set(0, -0.12, 0);
+      root.add(belt);
+
+      if (isPolice) {
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.32), accentMat);
+        buckle.position.set(0, -0.12, 0);
+        const badge = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.04), accentMat);
+        badge.position.set(0.14, 0.24, 0.15);
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.03), darkMat);
+        tie.position.set(0, 0.22, 0.145);
+        root.add(buckle, badge, tie);
+      } else if (isFarmer) {
+        const bib = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.30), pantsMat);
+        bib.position.set(0, 0.02, 0);
+        const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.30), pantsMat);
+        strapL.position.set(-0.15, 0.28, 0);
+        const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.32, 0.30), pantsMat);
+        strapR.position.set(0.15, 0.28, 0);
+        root.add(bib, strapL, strapR);
+      } else {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.10, 0.29), whiteMat);
+        stripe.position.set(0, 0.18, 0);
+        root.add(stripe);
+      }
+
+      // 2. Head Pivot (funny blocky head with eyes, nose, mouth & hat)
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 0.44, 0);
+      root.add(headPivot);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.40, 0.40), skinMat);
+      head.position.set(0, 0.20, 0);
+      head.castShadow = true;
+      headPivot.add(head);
+
+      for (const sx of [-0.095, 0.095]) {
+        const eyeW = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.105, 0.04), whiteMat);
+        eyeW.position.set(sx, 0.24, 0.20);
+        const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.05), darkMat);
+        pupil.position.set(sx + (sx > 0 ? 0.01 : -0.01), 0.24, 0.21);
+        headPivot.add(eyeW, pupil);
+      }
+
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), skinMat);
+      nose.position.set(0, 0.17, 0.22);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.045, 0.03), darkMat);
+      mouth.position.set(0, 0.09, 0.20);
+      headPivot.add(nose, mouth);
+
+      if (isPolice) {
+        // Police Peaked Cap (Фуражка копа) + Sunglasses
+        const capCrown = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.46), hatMat);
+        capCrown.position.set(0, 0.45, 0);
+        capCrown.castShadow = true;
+        const capVisor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.04, 0.22), darkMat);
+        capVisor.position.set(0, 0.39, 0.26);
+        const capBadge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.04), accentMat);
+        capBadge.position.set(0, 0.45, 0.24);
+        const shades = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.05), darkMat);
+        shades.position.set(0, 0.24, 0.215);
+        headPivot.add(capCrown, capVisor, capBadge, shades);
+      } else if (isFarmer) {
+        // Wide-Brim Straw Farmer Hat (Шляпа фермера)
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.76), hatMat);
+        brim.position.set(0, 0.40, 0);
+        brim.castShadow = true;
+        const hatTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.44), hatMat);
+        hatTop.position.set(0, 0.50, 0);
+        hatTop.castShadow = true;
+        const hatBand = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), accentMat);
+        hatBand.position.set(0, 0.44, 0);
+        headPivot.add(brim, hatTop, hatBand);
+      } else {
+        // Bright Baseball Cap (Кепка)
+        const capTop = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.13, 0.43), hatMat);
+        capTop.position.set(0, 0.43, 0);
+        capTop.castShadow = true;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.04, 0.22), hatMat);
+        visor.position.set(0, 0.39, 0.25);
+        headPivot.add(capTop, visor);
+      }
+
+      // 3. Articulated Arms (pivoted at shoulders)
+      function makeArm(side) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.36, 0.37, 0);
+        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.26, 0.18), shirtMat);
+        sleeve.position.set(0, -0.13, 0);
+        sleeve.castShadow = true;
+        const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.28, 0.15), skinMat);
+        hand.position.set(0, -0.39, 0);
+        hand.castShadow = true;
+        pivot.add(sleeve, hand);
+        return pivot;
+      }
+      const armLPivot = makeArm(-1);
+      const armRPivot = makeArm(1);
+      root.add(armLPivot, armRPivot);
+
+      // 4. Articulated Legs (pivoted at hips, reaching down to y = -0.88)
+      function makeLeg(side) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.145, -0.15, 0);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.58, 0.22), pantsMat);
+        leg.position.set(0, -0.29, 0);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.29), shoeMat);
+        shoe.position.set(0, -0.655, 0.035);
+        shoe.castShadow = true;
+        pivot.add(leg, shoe);
+        return pivot;
+      }
+      const legLPivot = makeLeg(-1);
+      const legRPivot = makeLeg(1);
+      root.add(legLPivot, legRPivot);
+
+      return {
+        object: root,
+        parts: { headPivot, armLPivot, armRPivot, legLPivot, legRPivot }
+      };
     }
 
     function createFallbackBlaster(color) {
@@ -3145,7 +3220,7 @@
               const dir = new CANNON.Vec3(body.position.x - playerBody.position.x, 0, body.position.z - playerBody.position.z);
               if (dir.lengthSquared() < 0.001) dir.set(Math.sin(pigYaw), 0, Math.cos(pigYaw));
               else dir.normalize();
-              const force = prop.type === 'cone' ? 24 : 58;
+              const force = (prop.type === 'cone' ? 24 : 58) * getCurrentSkinStats().ramForceMult;
               body.wakeUp();
               body.applyImpulse(new CANNON.Vec3(dir.x * force, force * 0.48, dir.z * force), new CANNON.Vec3(0, 0.2, 0));
               body.angularVelocity.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
@@ -3172,7 +3247,7 @@
     }
 
     // =========================================================================
-    // 8 Ragdoll Pedestrians (./models/character-a.glb & character-b.glb)
+    // 8 Procedural Ragdoll Pedestrians + Blue Police Officers (Dude Theft Wars Style)
     // =========================================================================
     const pedestrians = [];
     const coinBursts = [];
@@ -3277,19 +3352,13 @@
 
     const policeOfficers = [];
 
-    async function spawnPoliceOfficersNear(bx, bz) {
+    function spawnPoliceOfficersNear(bx, bz) {
       if (policeOfficers.length === 0) {
         for (let k = 0; k < 2; k++) {
-          const res = await loadKenneyModel(
-            './models/character-b.glb',
-            'character',
-            'police',
-            { targetHeight: 1.75, centerY: true },
-            () => createFallbackPedestrian('a')
-          );
+          const dude = createDudeHuman('police', k);
           const meshRoot = new THREE.Group();
           const visualInner = new THREE.Group();
-          visualInner.add(res.object);
+          visualInner.add(dude.object);
           meshRoot.add(visualInner);
           scene.add(meshRoot);
 
@@ -3310,8 +3379,9 @@
           const cop = {
             mesh: meshRoot,
             visualInner,
+            parts: dude.parts,
             body,
-            mixer: null,
+            role: 'police',
             route: [{ x: bx, z: bz }],
             wpIndex: 0,
             speed: 5.4,
@@ -3325,7 +3395,8 @@
 
           body.addEventListener('collide', (e) => {
             if (e.body === playerBody && !currentCar && isRamming) {
-              launchPedestrianRagdoll(cop, playerBody.position, 58, true);
+              const stats = getCurrentSkinStats();
+              launchPedestrianRagdoll(cop, playerBody.position, 58 * stats.ramForceMult, true);
             }
           });
 
@@ -3343,24 +3414,10 @@
       }
     }
 
-    async function spawnPedestrians() {
-      await Promise.all([
-        loadGLBAsset('./models/character-a.glb'),
-        loadGLBAsset('./models/character-b.glb'),
-        characterTexturesPromise
-      ]);
-
+    function spawnPedestrians() {
       for (let i = 0; i < 8; i++) {
-        const variant = i % 2 === 0 ? 'a' : 'b';
-        const url = variant === 'a' ? './models/character-a.glb' : './models/character-b.glb';
-
-        const res = await loadKenneyModel(
-          url,
-          'character',
-          variant,
-          { targetHeight: 1.75, centerY: true },
-          () => createFallbackPedestrian(variant)
-        );
+        const role = (i === 2 || i === 5 || i === 7) ? 'farmer' : 'citizen';
+        const dude = createDudeHuman(role, i);
 
         const route = SIDEWALK_ROUTES[i];
         const startPt = route[0];
@@ -3371,23 +3428,9 @@
 
         const meshRoot = new THREE.Group();
         const visualInner = new THREE.Group();
-        visualInner.add(res.object);
+        visualInner.add(dude.object);
         meshRoot.add(visualInner);
         scene.add(meshRoot);
-
-        let pedMixer = null;
-        if (res.animations && res.animations.length > 0) {
-          pedMixer = new THREE.AnimationMixer(res.rawScene);
-          const walkClip =
-            res.animations.find((c) => c.name.toLowerCase().includes('walk')) ||
-            res.animations.find((c) => c.name.toLowerCase().includes('run')) ||
-            res.animations[0];
-          if (walkClip) {
-            const act = pedMixer.clipAction(walkClip);
-            act.setLoop(THREE.LoopRepeat, Infinity);
-            act.play();
-          }
-        }
 
         const halfH = 0.88;
         const body = new CANNON.Body({
@@ -3406,8 +3449,9 @@
         const ped = {
           mesh: meshRoot,
           visualInner,
+          parts: dude.parts,
           body,
-          mixer: pedMixer,
+          role,
           route,
           wpIndex: 1 % route.length,
           speed: 2.3 + (i % 3) * 0.45,
@@ -3415,12 +3459,14 @@
           walkPhase: i * 1.3,
           ragdollTimer: 0,
           respawnTimer: 0,
-          halfH
+          halfH,
+          isPolice: false
         };
 
         body.addEventListener('collide', (e) => {
           if (e.body === playerBody && !currentCar && isRamming) {
-            launchPedestrianRagdoll(ped, playerBody.position, 58, true);
+            const stats = getCurrentSkinStats();
+            launchPedestrianRagdoll(ped, playerBody.position, 58 * stats.ramForceMult, true);
           }
         });
 
@@ -3431,8 +3477,8 @@
     spawnPedestrians();
 
     function updatePedestrians(dt) {
+      const nowT = performance.now() * 0.001;
       for (const ped of pedestrians) {
-        // Waiting to respawn after disappearing in a coin burst
         if (ped.respawnTimer > 0) {
           ped.respawnTimer -= dt;
           if (ped.respawnTimer <= 0) {
@@ -3444,8 +3490,15 @@
             ped.body.position.set(sp.x, ped.halfH + 0.08, sp.z);
             ped.body.updateMassProperties();
             world.addBody(ped.body);
+
             if (!ped.isPolice) {
-              applyKenneySkin(ped.visualInner, 'character', Math.random() < 0.5 ? 'a' : 'b');
+              while (ped.visualInner.children.length > 0) {
+                ped.visualInner.remove(ped.visualInner.children[0]);
+              }
+              const nextRole = Math.random() < 0.35 ? 'farmer' : 'citizen';
+              const freshDude = createDudeHuman(nextRole, Math.floor(Math.random() * 10));
+              ped.visualInner.add(freshDude.object);
+              ped.parts = freshDude.parts;
             }
             ped.mesh.visible = true;
             ped.wpIndex = 1 % ped.route.length;
@@ -3453,7 +3506,7 @@
           continue;
         }
 
-        // Active Ragdoll tumbling in air/ground for 4 seconds!
+        // Active Ragdoll flying & tumbling in Cannon-es physics for 4 seconds!
         if (ped.ragdollTimer > 0) {
           ped.ragdollTimer -= dt;
           ped.visualInner.position.y = 0;
@@ -3461,7 +3514,17 @@
           ped.mesh.position.copy(ped.body.position);
           ped.mesh.quaternion.copy(ped.body.quaternion);
 
-          // After 4 seconds -> disappear with golden coin / chaos score burst!
+          if (ped.parts) {
+            const flail = Math.sin(nowT * 24 + ped.walkPhase);
+            ped.parts.armLPivot.rotation.x = -2.35 + flail * 0.6;
+            ped.parts.armRPivot.rotation.x = -2.35 - flail * 0.6;
+            ped.parts.armLPivot.rotation.z = 0.55;
+            ped.parts.armRPivot.rotation.z = -0.55;
+            ped.parts.legLPivot.rotation.x = flail * 0.9;
+            ped.parts.legRPivot.rotation.x = -flail * 0.9;
+            ped.parts.headPivot.rotation.z = flail * 0.35;
+          }
+
           if (ped.ragdollTimer <= 0) {
             spawnCoinChaosBurst(ped.body.position);
             ped.mesh.visible = false;
@@ -3493,7 +3556,6 @@
             ped.yaw += diff * Math.min(1, dt * 10);
           }
         } else {
-          // Normal sidewalk stroll
           const wp = ped.route[ped.wpIndex];
           const dx = wp.x - ped.body.position.x;
           const dz = wp.z - ped.body.position.z;
@@ -3518,14 +3580,26 @@
           if (ped.body.velocity.y < 0) ped.body.velocity.y = 0;
         }
 
-        ped.walkPhase += dt * 7.5;
-        ped.visualInner.position.y = Math.abs(Math.sin(ped.walkPhase)) * 0.09;
-        ped.visualInner.rotation.z = Math.sin(ped.walkPhase) * 0.07;
+        // Funny swinging arms & legs walk animation
+        const animRate = ped.isPolice ? 12.5 : 8.5;
+        ped.walkPhase += dt * animRate;
+        const swing = Math.sin(ped.walkPhase) * (ped.isPolice ? 1.05 : 0.82);
+
+        ped.visualInner.position.y = Math.abs(Math.sin(ped.walkPhase)) * 0.11;
+        ped.visualInner.rotation.z = Math.sin(ped.walkPhase) * 0.08;
+
+        if (ped.parts) {
+          ped.parts.legLPivot.rotation.x = swing;
+          ped.parts.legRPivot.rotation.x = -swing;
+          ped.parts.armLPivot.rotation.x = -swing * 1.15;
+          ped.parts.armRPivot.rotation.x = swing * 1.15;
+          ped.parts.armLPivot.rotation.z = 0.12 + Math.abs(swing) * 0.10;
+          ped.parts.armRPivot.rotation.z = -(0.12 + Math.abs(swing) * 0.10);
+          ped.parts.headPivot.rotation.z = Math.sin(ped.walkPhase) * 0.11;
+        }
 
         ped.mesh.position.copy(ped.body.position);
         ped.mesh.quaternion.setFromEuler(new THREE.Euler(0, ped.yaw, 0));
-
-        if (ped.mixer) ped.mixer.update(dt);
       }
     }
 
@@ -3678,7 +3752,7 @@
         body,
         age: 0,
         maxAge: 2.2,
-        impulse: equippedWeapon.impulse,
+        impulse: equippedWeapon.impulse * getCurrentSkinStats().damageMult,
         removed: false
       };
 
@@ -3727,7 +3801,7 @@
             car.body.wakeUp();
             car.body.applyImpulse(new CANNON.Vec3(dirX * proj.impulse * 5, 110, dirZ * proj.impulse * 5));
             playSound('hit');
-            damageAndMaybeExplodeCar(car, 35, true);
+            damageAndMaybeExplodeCar(car, Math.round(35 * getCurrentSkinStats().damageMult), true);
             proj.age = proj.maxAge;
             return;
           }
@@ -4035,19 +4109,116 @@
       nextAction.play();
     }
 
-    function buildFallbackLowPolyPig() {
-      const pig = new THREE.Group();
-      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xff85a2, metalness: 0, roughness: 0.8 });
-      const snoutMat = new THREE.MeshStandardMaterial({ color: 0xd95f7c, metalness: 0, roughness: 0.8 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0, roughness: 0.8 });
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.8 });
-      const hoofMat = new THREE.MeshStandardMaterial({ color: 0xd95f7c, metalness: 0, roughness: 0.8 });
+    // =========================================================================
+    // 4 Real 3D Pig Skins & Gameplay Perks (pig.glb, pig_fat.glb, boar_wild.glb)
+    // =========================================================================
+    const SKIN_CATALOG = [
+      {
+        id: 'pink',
+        name: 'Розовый Хряк',
+        icon: '🐷',
+        price: 0,
+        modelUrl: './models/pig.glb',
+        desc: 'Классический ярко-розовый хряк',
+        runSpeedMult: 1.0,
+        ramSpeedMult: 1.0,
+        ramForceMult: 1.0,
+        damageMult: 1.0,
+        jumpVel: 12.2
+      },
+      {
+        id: 'fat',
+        name: 'Пухлый Боров',
+        icon: '🐗',
+        price: 500,
+        modelUrl: './models/pig_fat.glb',
+        desc: 'Увеличенная сила тарана (+75%)',
+        runSpeedMult: 0.96,
+        ramSpeedMult: 1.22,
+        ramForceMult: 1.75,
+        damageMult: 1.35,
+        jumpVel: 12.2
+      },
+      {
+        id: 'boar',
+        name: 'Дикий Секач',
+        icon: '⚡',
+        price: 1200,
+        modelUrl: './models/boar_wild.glb',
+        desc: 'Быстрый бег (+35%) и двойной урон',
+        runSpeedMult: 1.35,
+        ramSpeedMult: 1.25,
+        ramForceMult: 1.45,
+        damageMult: 2.0,
+        jumpVel: 12.6
+      },
+      {
+        id: 'gold',
+        name: 'Золотой Король',
+        icon: '👑',
+        price: 2500,
+        modelUrl: './models/pig.glb',
+        desc: 'Золотой с короной и высоким прыжком',
+        runSpeedMult: 1.12,
+        ramSpeedMult: 1.12,
+        ramForceMult: 1.3,
+        damageMult: 1.5,
+        jumpVel: 16.4
+      }
+    ];
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.72, 1.32), pinkMat);
+    function getCurrentSkinStats() {
+      return SKIN_CATALOG.find((s) => s.id === equippedSkin) || SKIN_CATALOG[0];
+    }
+
+    const pigModelContainer = new THREE.Group();
+    const pigAccessoryRoot = new THREE.Group();
+    pigWaddle.add(pigModelContainer);
+    pigWaddle.add(pigAccessoryRoot);
+    let pigLoadToken = 0;
+
+    function clearPigModelContainer() {
+      while (pigModelContainer.children.length > 0) {
+        pigModelContainer.remove(pigModelContainer.children[0]);
+      }
+      mixer = null;
+      idleAction = null;
+      walkAction = null;
+      jumpAction = null;
+      currentAnimState = 'idle';
+      fallbackPigParts = null;
+    }
+
+    function buildFallbackLowPolyPig(skinId = 'pink') {
+      const pig = new THREE.Group();
+      const isGold = skinId === 'gold';
+      const isBoar = skinId === 'boar';
+      const isFat = skinId === 'fat';
+
+      const bodyHex = isGold ? 0xffd700 : (isBoar ? 0x6b4423 : (isFat ? 0xff9bb3 : 0xff85a2));
+      const accentHex = isGold ? 0xd97706 : (isBoar ? 0x3f2614 : 0xd95f7c);
+      const met = isGold ? 0.45 : 0;
+      const rgh = isGold ? 0.28 : 0.8;
+
+      const pinkMat = new THREE.MeshStandardMaterial({ color: bodyHex, metalness: met, roughness: rgh });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: accentHex, metalness: met, roughness: rgh });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0, roughness: 0.8 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, metalness: 0, roughness: 0.7 });
+      const hoofMat = new THREE.MeshStandardMaterial({ color: accentHex, metalness: met, roughness: rgh });
+
+      const bodyW = isFat ? 1.18 : 0.86;
+      const bodyH = isFat ? 0.88 : 0.72;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, 1.32), pinkMat);
       body.position.set(0, 0.68, 0);
       body.castShadow = true;
       body.receiveShadow = true;
       pig.add(body);
+
+      if (isBoar) {
+        const mane = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 1.15), snoutMat);
+        mane.position.set(0, 1.12, 0.02);
+        pig.add(mane);
+      }
 
       const headGroup = new THREE.Group();
       headGroup.position.set(0, 0.84, 0.72);
@@ -4068,10 +4239,11 @@
         headGroup.add(nos);
       }
 
+      const tuskScale = isBoar ? 1.75 : 1.0;
       for (const tx of [-0.19, 0.19]) {
-        const tusk = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.07), whiteMat);
-        tusk.position.set(tx, -0.16, 0.44);
-        tusk.rotation.x = 0.4;
+        const tusk = new THREE.Mesh(new THREE.BoxGeometry(0.07 * tuskScale, 0.18 * tuskScale, 0.07 * tuskScale), whiteMat);
+        tusk.position.set(tx, -0.14, 0.46);
+        tusk.rotation.x = 0.45;
         tusk.rotation.z = tx > 0 ? -0.35 : 0.35;
         headGroup.add(tusk);
       }
@@ -4106,7 +4278,8 @@
       pig.add(tailPivot);
 
       const legs = [];
-      for (const [lx, lz] of [[-0.27, 0.42], [0.27, 0.42], [-0.27, -0.44], [0.27, -0.44]]) {
+      const legX = isFat ? 0.36 : 0.27;
+      for (const [lx, lz] of [[-legX, 0.42], [legX, 0.42], [-legX, -0.44], [legX, -0.44]]) {
         const legPivot = new THREE.Group();
         legPivot.position.set(lx, 0.36, lz);
         const legMesh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.22), pinkMat);
@@ -4119,159 +4292,20 @@
       }
 
       const res = normalizeObjectToPivot(pig, { targetHeight: PIG_TARGET_HEIGHT });
-      pigWaddle.add(res.pivot);
+      pigModelContainer.add(res.pivot);
       fallbackPigParts = { body, headGroup, legs, ears, tailPivot };
     }
 
-    function loadPigModel() {
-      gltfLoader.load(
-        './models/pig.glb',
-        (gltf) => {
-          const model = gltf.scene;
-          preparePigMaterials(model);
-
-          if (gltf.animations && gltf.animations.length > 0) {
-            mixer = new THREE.AnimationMixer(model);
-            const findClip = (exactNames, keywords) => {
-              for (const n of exactNames) {
-                const hit = gltf.animations.find((c) => c.name === n);
-                if (hit) return hit;
-              }
-              for (const kw of keywords) {
-                const hit = gltf.animations.find((c) => c.name.toLowerCase().includes(kw));
-                if (hit) return hit;
-              }
-              return null;
-            };
-            const idleClip = findClip(['Armature|Idle', 'Idle'], ['idle']) || gltf.animations[0];
-            const walkClip = findClip(['Armature|Walk', 'Armature|Run', 'Walk', 'Run'], ['walk', 'run', 'trot', 'move']);
-            const jumpClip = findClip(['Armature|Jump', 'Jump'], ['jump', 'hop']);
-
-            if (idleClip) {
-              idleAction = mixer.clipAction(idleClip);
-              idleAction.setLoop(THREE.LoopRepeat, Infinity);
-              idleAction.play();
-            }
-            if (walkClip && walkClip !== idleClip) {
-              walkAction = mixer.clipAction(walkClip);
-              walkAction.setLoop(THREE.LoopRepeat, Infinity);
-            }
-            if (jumpClip && jumpClip !== idleClip) {
-              jumpAction = mixer.clipAction(jumpClip);
-              jumpAction.setLoop(THREE.LoopOnce, 1);
-              jumpAction.clampWhenFinished = true;
-            }
-            mixer.update(0.016);
-          }
-
-          const res = normalizeObjectToPivot(model, { targetHeight: PIG_TARGET_HEIGHT, alignLongestToZ: true });
-          if (!res.valid) {
-            buildFallbackLowPolyPig();
-            showToast('Модель pig.glb повреждена — включён low-poly хряк');
-            return;
-          }
-          // Re-apply juicy pink coloring after alignment so snout (+Z) & hooves (y=0) are detected accurately
-          preparePigMaterials(res.pivot);
-          pigWaddle.add(res.pivot);
-        },
-        undefined,
-        () => {
-          buildFallbackLowPolyPig();
-        }
-      );
-    }
-
-    loadPigModel();
-
-    // =========================================================================
-    // 3D Pig Skin Accessories (Бандит, Король, Кибер-Хряк с двойным прыжком)
-    // =========================================================================
-    const SKIN_CATALOG = [
-      {
-        id: 'default',
-        name: 'Обычный',
-        icon: '🐷',
-        price: 0,
-        desc: 'Классический розовый хряк'
-      },
-      {
-        id: 'bandit',
-        name: 'Бандит',
-        icon: '🕶️',
-        price: 500,
-        desc: 'Чёрные очки + золотая цепь'
-      },
-      {
-        id: 'king',
-        name: 'Король',
-        icon: '👑',
-        price: 1500,
-        desc: 'Роскошная золотая корона'
-      },
-      {
-        id: 'cyber',
-        name: 'Кибер-Хряк',
-        icon: '🚀',
-        price: 3000,
-        desc: 'Реактивный ранец + 2-й прыжок'
-      }
-    ];
-
-    const pigAccessoryRoot = new THREE.Group();
-    pigWaddle.add(pigAccessoryRoot);
-    let jetpackFlames = [];
-
-    function applyPigSkinVisuals(skinId) {
-      // Clear previous accessories
+    function applyPigSkinAccessories(skinId) {
       while (pigAccessoryRoot.children.length > 0) {
         pigAccessoryRoot.remove(pigAccessoryRoot.children[0]);
       }
-      jetpackFlames = [];
 
-      if (skinId === 'bandit') {
-        // 1. Black Bandit Sunglasses across pig's eyes (+Z front)
-        const glasses = new THREE.Group();
-        glasses.position.set(0, 0.88, 0.56);
-
-        const frameMat = new THREE.MeshStandardMaterial({ color: 0x09090b, metalness: 0.2, roughness: 0.35 });
-        const lensMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.7, roughness: 0.15 });
-
-        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.04), frameMat);
-        const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.05), lensMat);
-        lensL.position.set(-0.17, 0, 0.01);
-        const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.13, 0.05), lensMat);
-        lensR.position.set(0.17, 0, 0.01);
-
-        // Side arms
-        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.36), frameMat);
-        armL.position.set(-0.27, 0.01, -0.17);
-        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.36), frameMat);
-        armR.position.set(0.27, 0.01, -0.17);
-
-        glasses.add(bridge, lensL, lensR, armL, armR);
-        pigAccessoryRoot.add(glasses);
-
-        // 2. Chunky Gold Chain + Medallion around pig's neck
-        const chainGroup = new THREE.Group();
-        chainGroup.position.set(0, 0.62, 0.28);
-
-        const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.22 });
-        const torus = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 8, 20), goldMat);
-        torus.rotation.x = Math.PI * 0.42;
-        chainGroup.add(torus);
-
-        const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 14), goldMat);
-        medallion.rotation.x = Math.PI / 2;
-        medallion.position.set(0, -0.16, 0.34);
-        chainGroup.add(medallion);
-
-        pigAccessoryRoot.add(chainGroup);
-      } else if (skinId === 'king') {
-        // Golden Royal Crown with gems on top of pig's head
+      if (skinId === 'gold') {
         const crown = new THREE.Group();
         crown.position.set(0, 1.15, 0.38);
 
-        const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.2 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.72, roughness: 0.2 });
         const velvetMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.1, roughness: 0.7 });
 
         const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.14, 12), goldMat);
@@ -4281,7 +4315,6 @@
         cap.scale.y = 0.65;
         crown.add(baseRing, cap);
 
-        // 5 Crown Spikes + Gems
         const gemColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xef4444, 0x3b82f6];
         for (let i = 0; i < 5; i++) {
           const ang = (i / 5) * Math.PI * 2;
@@ -4298,46 +4331,76 @@
         }
 
         pigAccessoryRoot.add(crown);
-      } else if (skinId === 'cyber') {
-        // Cyber-Pig Jetpack on pig's back (-Z) with neon thrusters & flames
-        const pack = new THREE.Group();
-        pack.position.set(0, 0.86, -0.18);
-
-        const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.3 });
-        const neonMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-        const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.4 });
-        const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 });
-
-        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.16), metalMat);
-        const core = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.18), neonMat);
-        pack.add(bridge, core);
-
-        for (const sx of [-0.18, 0.18]) {
-          const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.46, 12), metalMat);
-          tank.position.set(sx, 0.04, -0.04);
-          tank.rotation.x = -0.22;
-
-          const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.07, 12), neonMat);
-          stripe.position.set(sx, 0.1, -0.05);
-          stripe.rotation.x = -0.22;
-
-          const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 10), nozzleMat);
-          nozzle.position.set(sx, -0.22, 0.02);
-
-          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.34, 8), flameMat);
-          flame.rotation.x = Math.PI;
-          flame.position.set(sx, -0.4, 0.06);
-          jetpackFlames.push(flame);
-
-          pack.add(tank, stripe, nozzle, flame);
-        }
-
-        pigAccessoryRoot.add(pack);
       }
     }
 
-    // Apply saved skin on startup
+    async function applyPigSkinVisuals(skinId) {
+      const token = ++pigLoadToken;
+      const spec = SKIN_CATALOG.find((s) => s.id === skinId) || SKIN_CATALOG[0];
+      applyPigSkinAccessories(spec.id);
+
+      // Load real 3D model (./models/pig.glb, ./models/pig_fat.glb, or ./models/boar_wild.glb)
+      const gltf = await loadGLBAsset(spec.modelUrl);
+      if (token !== pigLoadToken) return;
+
+      clearPigModelContainer();
+
+      if (!gltf || !gltf.scene) {
+        buildFallbackLowPolyPig(spec.id);
+        return;
+      }
+
+      const model = SkeletonUtils.clone(gltf.scene);
+
+      if (gltf.animations && gltf.animations.length > 0) {
+        mixer = new THREE.AnimationMixer(model);
+        const findClip = (exactNames, keywords) => {
+          for (const n of exactNames) {
+            const hit = gltf.animations.find((c) => c.name === n);
+            if (hit) return hit;
+          }
+          for (const kw of keywords) {
+            const hit = gltf.animations.find((c) => c.name.toLowerCase().includes(kw));
+            if (hit) return hit;
+          }
+          return null;
+        };
+        const idleClip = findClip(['Armature|Idle', 'Idle'], ['idle']) || gltf.animations[0];
+        const walkClip = findClip(['Armature|Walk', 'Armature|Run', 'Walk', 'Run'], ['walk', 'run', 'trot', 'move']);
+        const jumpClip = findClip(['Armature|Jump', 'Jump'], ['jump', 'hop']);
+
+        if (idleClip) {
+          idleAction = mixer.clipAction(idleClip);
+          idleAction.setLoop(THREE.LoopRepeat, Infinity);
+          idleAction.play();
+        }
+        if (walkClip && walkClip !== idleClip) {
+          walkAction = mixer.clipAction(walkClip);
+          walkAction.setLoop(THREE.LoopRepeat, Infinity);
+        }
+        if (jumpClip && jumpClip !== idleClip) {
+          jumpAction = mixer.clipAction(jumpClip);
+          jumpAction.setLoop(THREE.LoopOnce, 1);
+          jumpAction.clampWhenFinished = true;
+        }
+        mixer.update(0.016);
+      }
+
+      // Automatically normalize pig.glb / pig_fat.glb / boar_wild.glb to exact height 1.2 units!
+      const res = normalizeObjectToPivot(model, { targetHeight: PIG_TARGET_HEIGHT, alignLongestToZ: true });
+      if (!res.valid) {
+        buildFallbackLowPolyPig(spec.id);
+        return;
+      }
+
+      preparePigMaterials(res.pivot, spec.id);
+      pigModelContainer.add(res.pivot);
+    }
+
+    // Load equipped pig skin on startup & preload shop models in background
     applyPigSkinVisuals(equippedSkin);
+    loadGLBAsset('./models/pig_fat.glb');
+    loadGLBAsset('./models/boar_wild.glb');
 
     // =========================================================================
     // Enter / Exit Vehicle & Home Interactions (Bed / Fridge)
@@ -4810,27 +4873,18 @@
     function triggerJump() {
       ensureAudio();
       if (currentCar || gameState !== 'PLAYING') return;
-      const maxAirJumps = equippedSkin === 'cyber' ? 1 : 0;
 
       if ((playerGrounded || coyoteTimer > 0) && jumpCooldown <= 0) {
+        const stats = getCurrentSkinStats();
         playerBody.wakeUp();
-        playerBody.velocity.y = 12.2;
+        playerBody.velocity.y = stats.jumpVel;
         coyoteTimer = 0;
         playerGrounded = false;
-        airJumpsUsed = 0;
         jumpCooldown = 0.22;
         switchAnim('jump');
-        spawnFootDust(playerBody.position.x, playerBody.position.y - PLAYER_RADIUS, playerBody.position.z, 1.4);
-      } else if (airJumpsUsed < maxAirJumps && jumpCooldown <= 0) {
-        // Cyber-Pig Jetpack Double Jump!
-        airJumpsUsed++;
-        playerBody.wakeUp();
-        playerBody.velocity.y = 13.4;
-        jumpCooldown = 0.22;
-        switchAnim('jump');
-        for (let k = 0; k < 5; k++) {
-          spawnFootDust(playerBody.position.x, playerBody.position.y - PLAYER_RADIUS, playerBody.position.z, 1.5, 0x38bdf8);
-        }
+        playJumpOink();
+        const dustCol = equippedSkin === 'gold' ? 0xfacc15 : 0xf1f5f9;
+        spawnFootDust(playerBody.position.x, playerBody.position.y - PLAYER_RADIUS, playerBody.position.z, equippedSkin === 'gold' ? 1.8 : 1.4, dustCol);
       }
     }
 
@@ -4838,6 +4892,7 @@
       ensureAudio();
       if (currentCar || ramCooldownTimer > 0) return;
 
+      const stats = getCurrentSkinStats();
       ramCooldownTimer = RAM_COOLDOWN;
       ramActiveTimer = 0.36;
       isRamming = true;
@@ -4845,8 +4900,9 @@
       playerBody.wakeUp();
       const dirX = Math.sin(pigYaw);
       const dirZ = Math.cos(pigYaw);
-      playerBody.velocity.x = dirX * RAM_SPEED;
-      playerBody.velocity.z = dirZ * RAM_SPEED;
+      const ramSpd = RAM_SPEED * stats.ramSpeedMult;
+      playerBody.velocity.x = dirX * ramSpd;
+      playerBody.velocity.z = dirZ * ramSpd;
       if (playerGrounded || coyoteTimer > 0) {
         playerBody.velocity.y = Math.max(playerBody.velocity.y, 4.2);
       }
@@ -5299,6 +5355,7 @@
       const frontY = playerBody.position.y + 0.15;
       const frontZ = playerBody.position.z + Math.cos(pigYaw) * 0.85;
 
+      const stats = getCurrentSkinStats();
       for (const prop of dynamicProps) {
         if (prop.removed) continue;
         const dx = prop.body.position.x - frontX;
@@ -5308,7 +5365,7 @@
           prop.body.wakeUp();
           const fX = Math.sin(pigYaw);
           const fZ = Math.cos(pigYaw);
-          const strength = prop.type === 'cone' ? 18 : 42;
+          const strength = (prop.type === 'cone' ? 18 : 42) * stats.ramForceMult;
           prop.body.applyImpulse(new CANNON.Vec3(fX * strength, strength * 0.45, fZ * strength), new CANNON.Vec3(0, 0.15, 0));
           if (!prop.scoredHit) {
             prop.scoredHit = true;
@@ -5322,7 +5379,24 @@
         const dx = ped.body.position.x - frontX;
         const dz = ped.body.position.z - frontZ;
         if (dx * dx + dz * dz < 2.5) {
-          launchPedestrianRagdoll(ped, playerBody.position, 58, true);
+          launchPedestrianRagdoll(ped, playerBody.position, 58 * stats.ramForceMult, true);
+        }
+      }
+
+      // Heavy ram knockback & damage on cars (boosted for Пухлый Боров & Дикий Секач!)
+      for (const car of vehicles) {
+        if (car === currentCar) continue;
+        const dx = car.body.position.x - frontX;
+        const dz = car.body.position.z - frontZ;
+        if (dx * dx + dz * dz < 6.25 && car.ramCooldown <= 0) {
+          car.ramCooldown = 0.55;
+          const fX = Math.sin(pigYaw);
+          const fZ = Math.cos(pigYaw);
+          const carPush = 1600 * stats.ramForceMult;
+          car.body.wakeUp();
+          car.body.applyImpulse(new CANNON.Vec3(fX * carPush, 650 * stats.ramForceMult, fZ * carPush));
+          cameraShake = Math.max(cameraShake, 0.3);
+          damageAndMaybeExplodeCar(car, Math.round(22 * stats.damageMult), true);
         }
       }
     }
@@ -5339,14 +5413,6 @@
       }
 
       sirenPhase += deltaTime;
-
-      // Animate jetpack thruster flames if Cyber-Pig skin is equipped
-      if (jetpackFlames.length > 0) {
-        const thrustScale = !playerGrounded ? (1.35 + Math.sin(nowSec * 35) * 0.35) : (0.55 + Math.sin(nowSec * 18) * 0.15);
-        for (const fl of jetpackFlames) {
-          fl.scale.set(1, thrustScale, 1);
-        }
-      }
 
       // Wanted level decay & strict siren state enforcement every frame
       if (wantedStars > 0) {
@@ -5370,7 +5436,8 @@
         if (speedBoostTimer <= 0) boostPill.classList.remove('active');
       }
 
-      const activeRunSpeed = speedBoostTimer > 0 ? BASE_RUN_SPEED * 1.5 : BASE_RUN_SPEED;
+      const activeSkinStats = getCurrentSkinStats();
+      const activeRunSpeed = BASE_RUN_SPEED * activeSkinStats.runSpeedMult * (speedBoostTimer > 0 ? 1.5 : 1.0);
 
       if (ramCooldownTimer > 0) {
         ramCooldownTimer = Math.max(0, ramCooldownTimer - deltaTime);
@@ -5436,8 +5503,8 @@
         playerBody.wakeUp();
         if (isRamming) {
           lockedMoveActive = true;
-          lockedVelX = Math.sin(pigYaw) * RAM_SPEED;
-          lockedVelZ = Math.cos(pigYaw) * RAM_SPEED;
+          lockedVelX = Math.sin(pigYaw) * RAM_SPEED * activeSkinStats.ramSpeedMult;
+          lockedVelZ = Math.cos(pigYaw) * RAM_SPEED * activeSkinStats.ramSpeedMult;
           playerBody.velocity.x = lockedVelX;
           playerBody.velocity.z = lockedVelZ;
         } else if (knockbackTimer <= 0) {
