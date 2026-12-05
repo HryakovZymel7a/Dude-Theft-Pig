@@ -128,7 +128,7 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    /* Virtual Joystick (Bottom Left — lifted slightly for comfortable full downward pull) */
+    /* Virtual Joystick (Bottom Left) */
     #joystick-zone {
       position: absolute;
       left: max(16px, env(safe-area-inset-left));
@@ -206,8 +206,11 @@
     }
 
     .action-btn .btn-icon {
-      font-size: 24px;
-      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
       filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
       pointer-events: none;
     }
@@ -262,7 +265,6 @@
       display: flex;
     }
 
-    /* Small screens adjustment */
     @media (max-width: 420px) {
       #joystick-zone {
         width: 138px;
@@ -310,7 +312,7 @@
   <div id="ui-layer">
     <div class="top-left-hud">
       <div class="stat-pill">🐷 ХАОС: <span id="score-val">0</span></div>
-      <div class="stat-pill">🛢️ <span id="barrels-val">6</span>/6</div>
+      <div class="stat-pill">🛢️ <span id="barrels-val">6</span> / 6</div>
     </div>
 
     <div class="top-right-hud">
@@ -328,12 +330,21 @@
 
     <div id="action-buttons">
       <button id="btn-jump" class="action-btn">
-        <span class="btn-icon">⬆️</span>
+        <span class="btn-icon">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+        </span>
         <span class="btn-label">ПРЫЖОК</span>
       </button>
       <button id="btn-ram" class="action-btn">
         <div id="ram-cd-fill"></div>
-        <span class="btn-icon">💥</span>
+        <span class="btn-icon">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="#fde047">
+            <path d="M12 2l2.4 5.2L20 5l-2.6 5.4L23 12l-5.6 1.6L20 19l-5.6-2.2L12 22l-2.4-5.2L4 19l2.6-5.4L1 12l5.6-1.6L4 5l5.6 2.2z"/>
+          </svg>
+        </span>
         <span class="btn-label">ТАРАН</span>
         <div id="ram-cd-text">1.5</div>
       </button>
@@ -491,7 +502,7 @@
     });
 
     // =========================================================================
-    // Three.js Scene, Camera, Renderer (Mobile Optimized)
+    // Three.js Scene, Camera, Renderer (Mobile Optimized + Balanced Portrait FOV)
     // =========================================================================
     const canvas = document.getElementById('game-canvas');
     const renderer = new THREE.WebGLRenderer({
@@ -511,14 +522,19 @@
     scene.background = new THREE.Color(0x74ccff);
     scene.fog = new THREE.Fog(0x8cd8ff, 58, 150);
 
+    function getResponsiveFov(w, h) {
+      const aspect = w / Math.max(1, h);
+      // Slightly wider FOV in portrait mode so sideways motion doesn't feel hyper-accelerated
+      return aspect < 0.78 ? 68 : 60;
+    }
+
     const camera = new THREE.PerspectiveCamera(
-      60,
+      getResponsiveFov(window.innerWidth, window.innerHeight),
       window.innerWidth / window.innerHeight,
       0.15,
       200
     );
 
-    // Sunny low-poly lighting: Hemisphere + single DirectionalLight following player
     const hemiLight = new THREE.HemisphereLight(0xdff4ff, 0x6ba84f, 0.85);
     scene.add(hemiLight);
 
@@ -536,7 +552,7 @@
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    // Static obstacles list for Camera Collision Raycast (houses, roofs, ramps, trees)
+    // Static obstacles list for Camera Collision Raycast
     const cameraObstacles = [];
 
     // =========================================================================
@@ -656,7 +672,6 @@
     // =========================================================================
     const MAP_HALF = 56;
 
-    // Visual grass ground
     const groundMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(MAP_HALF * 2.4, MAP_HALF * 2.4),
       new THREE.MeshLambertMaterial({ map: grassTex })
@@ -665,7 +680,7 @@
     groundMesh.receiveShadow = true;
     scene.add(groundMesh);
 
-    // ONE single infinite physical floor plane (friction: 0.0, no seams or micro-steps)
+    // Single infinite flat floor with friction: 0.0 (zero seams/steps)
     const groundBody = new CANNON.Body({
       mass: 0,
       material: matGround,
@@ -674,7 +689,6 @@
     groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     world.addBody(groundBody);
 
-    // Invisible outer boundary walls
     function addBoundaryWall(x, z, w, d) {
       const b = new CANNON.Body({
         mass: 0,
@@ -751,7 +765,7 @@
     }
     buildRoads();
 
-    // 5 Colorful Blocky Dude Theft Wars Low-Poly Houses (registered as camera obstacles)
+    // 5 Colorful Blocky Dude Theft Wars Low-Poly Houses
     function buildHouse(x, z, rotY, width, height, depth, wallColor, roofColor) {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
@@ -1435,11 +1449,12 @@
     }
 
     // =========================================================================
-    // Player Physics Body (CANNON.Sphere — zero corners, zero snagging)
+    // Player Physics Body (CANNON.Sphere — Strictly Uniform Balanced Speed!)
     // =========================================================================
     const PLAYER_RADIUS = 0.56;
     const PIG_TARGET_HEIGHT = 1.2;
-    const RUN_SPEED = 14; // Fixed 14 units/sec speed in EVERY horizontal direction
+    const RUN_SPEED = 10.0; // Balanced speed (not slow, not too fast) — strictly identical in ALL 360° directions!
+    const RAM_SPEED = 22.0;
 
     const playerBody = new CANNON.Body({
       mass: 6.5,
@@ -1453,6 +1468,18 @@
     playerBody.updateMassProperties();
     playerBody.allowSleep = false;
     world.addBody(playerBody);
+
+    // Desired horizontal velocity enforced on EVERY Cannon-es physics substep
+    let lockedMoveActive = false;
+    let lockedVelX = 0;
+    let lockedVelZ = 0;
+
+    world.addEventListener('preStep', () => {
+      if (lockedMoveActive) {
+        playerBody.velocity.x = lockedVelX;
+        playerBody.velocity.z = lockedVelZ;
+      }
+    });
 
     // Visual Rig: pigRoot (pos & yaw) -> pigWaddle (run hop, waddle, ram headbutt tilt) -> modelPivot
     const pigRoot = new THREE.Group();
@@ -1715,11 +1742,11 @@
     const joyZone = document.getElementById('joystick-zone');
     const joyBase = document.getElementById('joystick-base');
     const joyKnob = document.getElementById('joystick-knob');
-    const maxRadius = 44; // Strictly identical pixel radius for both X and Y axes
 
     let joystickTouchId = null;
     let joyCenterX = 0;
     let joyCenterY = 0;
+    let joyMaxRadius = 42;
     let joyX = 0; // Strictly in [-1, 1]
     let joyY = 0; // Strictly in [-1, 1]
 
@@ -1732,7 +1759,7 @@
     let targetCamPitch = 0.36;
     let cameraYaw = 0;
     let camPitch = 0.36;
-    const CAM_DIST = 7.4;
+    const CAM_DIST = 7.6;
     const CAM_MIN_DIST = 1.35;
     const CAM_WALL_PADDING = 0.45;
     let currentCamDist = CAM_DIST;
@@ -1751,17 +1778,25 @@
       updateJoystickVisual(0, 0);
     }
 
+    function measureJoystickMetrics() {
+      const rect = joyBase.getBoundingClientRect();
+      joyCenterX = rect.left + rect.width / 2;
+      joyCenterY = rect.top + rect.height / 2;
+      // Single scalar radius for both X and Y axes
+      joyMaxRadius = Math.max(30, rect.width * 0.36);
+    }
+
     function handleJoystickMove(clientX, clientY) {
       let dx = clientX - joyCenterX;
       let dy = clientY - joyCenterY;
       const dist = Math.hypot(dx, dy);
-      if (dist > maxRadius) {
-        dx = (dx / dist) * maxRadius;
-        dy = (dy / dist) * maxRadius;
+      if (dist > joyMaxRadius) {
+        dx = (dx / dist) * joyMaxRadius;
+        dy = (dy / dist) * joyMaxRadius;
       }
-      // Strict isotropic normalization: identical maxRadius in pixels for both X and Y -> [-1, 1]
-      joyX = THREE.MathUtils.clamp(dx / maxRadius, -1, 1);
-      joyY = THREE.MathUtils.clamp(dy / maxRadius, -1, 1);
+      // Identical maxRadius for X and Y -> strictly isotropic circle in [-1, 1]
+      joyX = THREE.MathUtils.clamp(dx / joyMaxRadius, -1, 1);
+      joyY = THREE.MathUtils.clamp(dy / joyMaxRadius, -1, 1);
       updateJoystickVisual(dx, dy);
     }
 
@@ -1777,9 +1812,7 @@
         const t = e.changedTouches[i];
         if (t.identifier === cameraTouchId) continue;
         joystickTouchId = t.identifier;
-        const rect = joyBase.getBoundingClientRect();
-        joyCenterX = rect.left + rect.width / 2;
-        joyCenterY = rect.top + rect.height / 2;
+        measureJoystickMetrics();
         handleJoystickMove(t.clientX, t.clientY);
         break;
       }
@@ -1898,9 +1931,7 @@
       e.stopPropagation();
       ensureAudio();
       isJoyMouse = true;
-      const rect = joyBase.getBoundingClientRect();
-      joyCenterX = rect.left + rect.width / 2;
-      joyCenterY = rect.top + rect.height / 2;
+      measureJoystickMetrics();
       handleJoystickMove(e.clientX, e.clientY);
     });
 
@@ -1985,8 +2016,8 @@
       playerBody.wakeUp();
       const dirX = Math.sin(pigYaw);
       const dirZ = Math.cos(pigYaw);
-      playerBody.velocity.x = dirX * 26.0;
-      playerBody.velocity.z = dirZ * 26.0;
+      playerBody.velocity.x = dirX * RAM_SPEED;
+      playerBody.velocity.z = dirZ * RAM_SPEED;
       if (playerGrounded || coyoteTimer > 0) {
         playerBody.velocity.y = Math.max(playerBody.velocity.y, 4.2);
       }
@@ -2167,7 +2198,7 @@
       cameraYaw += (targetCameraYaw - cameraYaw) * Math.min(1, deltaTime * 14);
       camPitch += (targetCamPitch - camPitch) * Math.min(1, deltaTime * 14);
 
-      // 2. Movement strictly from horizontal cameraYaw angle (pitch-independent)
+      // 2. Movement strictly from horizontal cameraYaw (100% pitch-independent!)
       let inputX = joyX;
       let inputY = joyY;
 
@@ -2176,12 +2207,12 @@
       if (keys['KeyA'] || keys['ArrowLeft']) inputX -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) inputX += 1;
 
-      // Exact unit-length horizontal camera basis derived purely from cameraYaw (pitch-independent!)
+      // Exact unit-length horizontal basis from cameraYaw
       const angle = cameraYaw;
       forward.set(-Math.sin(angle), 0, -Math.cos(angle));
       right.set(Math.cos(angle), 0, -Math.sin(angle));
 
-      // moveDir = forward * (-joyY) + right * joyX
+      // Combine axes: forward * (-inputY) + right * inputX
       moveDir.set(0, 0, 0)
         .addScaledVector(forward, -inputY)
         .addScaledVector(right, inputX);
@@ -2195,16 +2226,23 @@
         pigYaw += diff * Math.min(1, deltaTime * 15);
       }
 
-      // Set exact fixed speed of 14 units/sec in ANY direction when moveDir.length() > 0.1
+      // Apply exact uniform speed (10.0 units/sec) in ANY direction and lock across physics substeps
       playerBody.wakeUp();
       if (isRamming) {
-        playerBody.velocity.x = Math.sin(pigYaw) * 26.0;
-        playerBody.velocity.z = Math.cos(pigYaw) * 26.0;
+        lockedMoveActive = true;
+        lockedVelX = Math.sin(pigYaw) * RAM_SPEED;
+        lockedVelZ = Math.cos(pigYaw) * RAM_SPEED;
+        playerBody.velocity.x = lockedVelX;
+        playerBody.velocity.z = lockedVelZ;
       } else if (knockbackTimer <= 0) {
         if (isMovingInput) {
-          playerBody.velocity.x = moveDir.x * 14;
-          playerBody.velocity.z = moveDir.z * 14;
+          lockedMoveActive = true;
+          lockedVelX = moveDir.x * RUN_SPEED;
+          lockedVelZ = moveDir.z * RUN_SPEED;
+          playerBody.velocity.x = lockedVelX;
+          playerBody.velocity.z = lockedVelZ;
         } else {
+          lockedMoveActive = false;
           const brake = Math.exp(-(playerGrounded ? 18 : 3) * deltaTime);
           playerBody.velocity.x *= brake;
           playerBody.velocity.z *= brake;
@@ -2213,6 +2251,8 @@
             playerBody.velocity.z = 0;
           }
         }
+      } else {
+        lockedMoveActive = false;
       }
 
       // 3. Step Physics World with clamped deltaTime
@@ -2224,7 +2264,6 @@
         if (playerBody.velocity.y < 0) playerBody.velocity.y = 0;
       }
 
-      // Fresh ground check right after physics step
       playerGrounded = checkPlayerGrounded();
       if (playerGrounded) {
         coyoteTimer = 0.14;
@@ -2251,7 +2290,7 @@
 
       const horizSpeed = Math.hypot(playerBody.velocity.x, playerBody.velocity.z);
       const isWalking = playerGrounded && (horizSpeed > 0.45 || isMovingInput);
-      const speedRatio = Math.min(1.5, Math.max(horizSpeed / RUN_SPEED, isMovingInput ? 1.0 : 0));
+      const speedRatio = Math.min(1.4, Math.max(horizSpeed / RUN_SPEED, isMovingInput ? 1.0 : 0));
 
       if (!playerGrounded && playerBody.velocity.y > 1.5) {
         switchAnim('jump');
@@ -2265,9 +2304,9 @@
 
       if (mixer) {
         if (currentAnimState === 'walk' && walkAction) {
-          walkAction.timeScale = 0.95 + speedRatio * 1.3;
+          walkAction.timeScale = 0.95 + speedRatio * 1.15;
         } else if (currentAnimState === 'idle' && idleAction) {
-          idleAction.timeScale = isWalking ? (1.35 + speedRatio * 2.4) : 1.0;
+          idleAction.timeScale = isWalking ? (1.35 + speedRatio * 2.1) : 1.0;
         }
         mixer.update(deltaTime);
       }
@@ -2282,12 +2321,12 @@
         pigWaddle.scale.y += (0.92 - pigWaddle.scale.y) * Math.min(1, deltaTime * 16);
         pigWaddle.scale.z += (1.18 - pigWaddle.scale.z) * Math.min(1, deltaTime * 16);
       } else if (isWalking) {
-        walkPhase += deltaTime * (13.5 + speedRatio * 8.0);
-        const amp = Math.min(1.15, speedRatio);
+        walkPhase += deltaTime * (12.5 + speedRatio * 6.5);
+        const amp = Math.min(1.1, speedRatio);
 
         const bounce = Math.abs(Math.sin(walkPhase));
-        const targetHopY = bounce * 0.21 * amp;
-        const targetRollZ = Math.sin(walkPhase) * 0.24 * amp;
+        const targetHopY = bounce * 0.20 * amp;
+        const targetRollZ = Math.sin(walkPhase) * 0.23 * amp;
         const targetWiggleY = Math.cos(walkPhase) * 0.08 * amp;
 
         pigWaddle.position.y += (targetHopY - pigWaddle.position.y) * Math.min(1, deltaTime * 22);
@@ -2295,8 +2334,8 @@
         pigWaddle.rotation.z += (targetRollZ - pigWaddle.rotation.z) * Math.min(1, deltaTime * 20);
         pigWaddle.rotation.y += (targetWiggleY - pigWaddle.rotation.y) * Math.min(1, deltaTime * 18);
 
-        const stretch = 1 + (bounce - 0.45) * 0.14 * amp;
-        const squash = 1 - (bounce - 0.45) * 0.09 * amp;
+        const stretch = 1 + (bounce - 0.45) * 0.13 * amp;
+        const squash = 1 - (bounce - 0.45) * 0.08 * amp;
         pigWaddle.scale.set(squash, stretch, squash);
 
         const stepCycle = Math.floor(walkPhase / Math.PI);
@@ -2304,8 +2343,8 @@
           prevStepCycle = stepCycle;
           const backX = playerBody.position.x - Math.sin(pigYaw) * 0.35;
           const backZ = playerBody.position.z - Math.cos(pigYaw) * 0.35;
-          spawnFootDust(backX, playerBody.position.y - PLAYER_RADIUS, backZ, 0.8 + amp * 0.45);
-          if (horizSpeed > 2.2) playSound('step');
+          spawnFootDust(backX, playerBody.position.y - PLAYER_RADIUS, backZ, 0.8 + amp * 0.4);
+          if (horizSpeed > 2.0) playSound('step');
         }
       } else {
         pigWaddle.rotation.z *= Math.max(0, 1 - deltaTime * 12);
@@ -2325,7 +2364,7 @@
       } else if (!playerGrounded) {
         targetPitch = THREE.MathUtils.clamp(-playerBody.velocity.y * 0.032, -0.3, 0.28);
       } else if (isWalking) {
-        targetPitch = 0.07 + Math.cos(walkPhase * 2) * 0.08 * Math.min(1.1, speedRatio);
+        targetPitch = 0.07 + Math.cos(walkPhase * 2) * 0.08 * Math.min(1.05, speedRatio);
       }
       const pitchSpeed = isRamming ? 22 : 14;
       pigWaddle.rotation.x += (targetPitch - pigWaddle.rotation.x) * Math.min(1, deltaTime * pitchSpeed);
@@ -2349,7 +2388,7 @@
           ears[0].rotation.z = -0.35;
           ears[1].rotation.z = 0.35;
         } else if (isWalking) {
-          const swingAmp = 0.82 * Math.min(1.1, speedRatio);
+          const swingAmp = 0.80 * Math.min(1.05, speedRatio);
           const s1 = Math.sin(walkPhase) * swingAmp;
           const s2 = -s1;
           legs[0].rotation.x = s1;
@@ -2357,9 +2396,9 @@
           legs[1].rotation.x = s2;
           legs[2].rotation.x = s2;
 
-          headGroup.rotation.x = Math.sin(walkPhase * 2) * 0.13 * Math.min(1.1, speedRatio);
-          headGroup.rotation.y = Math.cos(walkPhase) * 0.1 * Math.min(1.1, speedRatio);
-          const earFlop = Math.sin(walkPhase * 2) * 0.32 * Math.min(1.1, speedRatio);
+          headGroup.rotation.x = Math.sin(walkPhase * 2) * 0.13 * Math.min(1.05, speedRatio);
+          headGroup.rotation.y = Math.cos(walkPhase) * 0.1 * Math.min(1.05, speedRatio);
+          const earFlop = Math.sin(walkPhase * 2) * 0.30 * Math.min(1.05, speedRatio);
           ears[0].rotation.z = earFlop;
           ears[1].rotation.z = -earFlop;
         } else {
@@ -2371,8 +2410,8 @@
           ears[0].rotation.z *= Math.max(0, 1 - deltaTime * 10);
           ears[1].rotation.z *= Math.max(0, 1 - deltaTime * 10);
         }
-        const tailFreq = isRamming ? 26 : (isWalking ? 20 : 6);
-        tailPivot.rotation.z = Math.sin(nowSec * tailFreq) * (isWalking || isRamming ? 0.65 : 0.28);
+        const tailFreq = isRamming ? 26 : (isWalking ? 18 : 6);
+        tailPivot.rotation.z = Math.sin(nowSec * tailFreq) * (isWalking || isRamming ? 0.62 : 0.28);
       }
 
       // 5. Follow-Player DirectionalLight Shadow Box
@@ -2435,6 +2474,7 @@
     function onResize() {
       const w = window.innerWidth;
       const h = window.innerHeight;
+      camera.fov = getResponsiveFov(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
