@@ -1373,7 +1373,6 @@
     btnSound.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       setSoundEnabled(!soundEnabled);
-      if (soundEnabled)
     });
 
     // =========================================================================
@@ -1661,8 +1660,10 @@
                 const vNorm = ((v % 1) + 1) % 1;
                 const pyTrue = Math.min(h - 1, Math.max(0, Math.floor((1 - vNorm) * h)));
                 const pyFalse = Math.min(h - 1, Math.max(0, Math.floor(vNorm * h)));
-                if (rawData[(pyTrue * w + px) * 4 + 3] > 128) hitsFlipTrue++;
-                if (rawData[(pyFalse * w + px) * 4 + 3] > 128) hitsFlipFalse++;
+                const idxT = (pyTrue * w + px) * 4;
+                const idxF = (pyFalse * w + px) * 4;
+                if (rawData[idxT + 3] > 128 && (rawData[idxT] + rawData[idxT + 1] + rawData[idxT + 2]) > 30) hitsFlipTrue++;
+                if (rawData[idxF + 3] > 128 && (rawData[idxF] + rawData[idxF + 1] + rawData[idxF + 2]) > 30) hitsFlipFalse++;
               }
             });
           }
@@ -4866,8 +4867,7 @@
       pigYaw = Math.PI;
       targetCameraYaw = 0;
       currentCamDist = CAM_DIST_FOOT;
-      chaosScore = 0;
-      scoreEl.textContent = '0';
+      updateScoreDisplays();
       setPigHP(100);
       wantedStars = 0;
       updateWantedUI();
@@ -4905,15 +4905,6 @@
       const playerBrake = driveState.brake || keys['KeyS'] || keys['ArrowDown'];
 
       const targetPos = currentCar ? currentCar.body.position : playerBody.position;
-
-      // Siren audio pulse when wanted > 0
-      if (wantedStars > 0 && policePursuitCar && policePursuitCar !== currentCar) {
-        sirenTimer -= dt;
-        if (sirenTimer <= 0) {
-          sirenTimer = 0.65;
-          playSound('siren');
-        }
-      }
 
       for (const car of vehicles) {
         if (car.ramCooldown > 0) car.ramCooldown = Math.max(0, car.ramCooldown - dt);
@@ -5258,7 +5249,6 @@
     btnSettingSound.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       setSoundEnabled(!soundEnabled);
-      if (soundEnabled)
     });
 
     inputCamSens.addEventListener('input', (e) => {
