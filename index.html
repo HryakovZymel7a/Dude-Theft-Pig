@@ -122,11 +122,11 @@
 
     #radar-wrap {
       position: relative;
-      width: 96px;
-      height: 96px;
+      width: 82px;
+      height: 82px;
       border-radius: 50%;
       background: rgba(11, 17, 32, 0.88);
-      border: 3px solid #38bdf8;
+      border: 2.5px solid #38bdf8;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), inset 0 0 14px rgba(56, 189, 248, 0.25);
       overflow: hidden;
       flex-shrink: 0;
@@ -156,16 +156,16 @@
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       color: #f8fafc;
-      border: 2.5px solid rgba(148, 163, 184, 0.55);
-      border-radius: 13px;
-      padding: 4px 10px;
-      font-size: 12.5px;
+      border: 2px solid rgba(148, 163, 184, 0.55);
+      border-radius: 11px;
+      padding: 3px 8px;
+      font-size: 11.5px;
       font-weight: 800;
       text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
-      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       white-space: nowrap;
     }
 
@@ -289,8 +289,8 @@
     }
 
     .icon-btn {
-      width: 42px;
-      height: 42px;
+      width: 38px;
+      height: 38px;
       border-radius: 14px;
       border: 2.5px solid rgba(255, 255, 255, 0.45);
       background: rgba(11, 17, 32, 0.84);
@@ -319,7 +319,7 @@
     /* Compact GTA-style Toast Notification */
     #toast {
       position: absolute;
-      top: max(62px, calc(env(safe-area-inset-top) + 54px));
+      top: max(70px, calc(env(safe-area-inset-top) + 62px));
       left: 50%;
       transform: translateX(-50%) translateY(-6px);
       background: rgba(11, 17, 32, 0.92);
@@ -425,7 +425,7 @@
     /* ==================== CRAZY STUNT / FLIP BANNER ==================== */
     #stunt-banner {
       position: absolute;
-      top: max(112px, calc(env(safe-area-inset-top) + 102px));
+      top: max(106px, calc(env(safe-area-inset-top) + 98px));
       left: 50%;
       transform: translateX(-50%) scale(0.85);
       background: linear-gradient(135deg, rgba(11, 17, 32, 0.94), rgba(30, 27, 75, 0.94));
@@ -490,21 +490,22 @@
     /* ==================== STORY QUEST BANNER (TOP HUD) ==================== */
     #quest-hud-banner {
       position: absolute;
-      top: max(10px, env(safe-area-inset-top));
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(350px, 44vw);
-      background: rgba(11, 17, 32, 0.90);
+      top: max(54px, calc(env(safe-area-inset-top) + 46px));
+      right: max(12px, env(safe-area-inset-right));
+      left: auto;
+      transform: none;
+      width: min(232px, 31vw);
+      background: rgba(11, 17, 32, 0.88);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      border: 2.5px solid #facc15;
-      border-radius: 14px;
-      padding: 6px 12px;
+      border: 2px solid #facc15;
+      border-radius: 12px;
+      padding: 5px 10px;
       color: #f8fafc;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.62), 0 0 12px rgba(250, 204, 21, 0.25);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), 0 0 10px rgba(250, 204, 21, 0.22);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       pointer-events: none;
     }
 
@@ -1656,6 +1657,12 @@
     </div>
 
     <div class="top-right-hud">
+      <button id="btn-fullscreen" class="icon-btn" title="Полный экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+          <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+        </svg>
+      </button>
       <button id="btn-sound" class="icon-btn" title="Звук"></button>
       <button id="btn-reset" class="icon-btn" title="Сбросить карту">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -2961,10 +2968,10 @@
       g.lineWidth = 10;
       g.strokeRect(8, 8, 496, 112);
       g.fillStyle = '#ffffff';
-      g.font = '900 50px sans-serif';
+      g.font = '900 48px sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(text, 256, 66);
+      g.fillText(text, 256, 66, 464);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
@@ -4362,24 +4369,41 @@
       if (instRockMesh.instanceColor) instRockMesh.instanceColor.needsUpdate = true;
       scene.add(instRockMesh);
 
-      // Instanced Bright Flowerbeds
-      const flowerGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.28, 7);
-      const instFlowerMesh = new THREE.InstancedMesh(flowerGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), flowerSpots.length);
+      // Instanced Lush Low-Poly Flower Tufts (Green leafy base + 3 colorful blossoms per spot!)
+      const leafBaseGeo = new THREE.DodecahedronGeometry(0.42, 0);
+      const blossomGeo = new THREE.OctahedronGeometry(0.20, 0);
+      const instLeafMesh = new THREE.InstancedMesh(leafBaseGeo, new THREE.MeshLambertMaterial({ color: 0x16a34a }), flowerSpots.length);
+      const instBlossomMesh = new THREE.InstancedMesh(blossomGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), flowerSpots.length * 3);
       const flowerColors = [0xf43f5e, 0xfacc15, 0xa855f7, 0xf97316, 0x38bdf8];
+
+      let bIdx = 0;
       for (let i = 0; i < flowerSpots.length; i++) {
         const s = flowerSpots[i];
-        const sc = 0.85 + s.r1 * 0.55;
-        dummy.position.set(s.x, 0.14, s.z);
+        const sc = 0.75 + s.r1 * 0.45;
+        dummy.position.set(s.x, 0.12 * sc, s.z);
         dummy.rotation.set(0, s.r2 * 6.28, 0);
-        dummy.scale.set(sc, 1, sc);
+        dummy.scale.set(sc * 1.4, sc * 0.45, sc * 1.4);
         dummy.updateMatrix();
-        instFlowerMesh.setMatrixAt(i, dummy.matrix);
-        tmpCol.setHex(flowerColors[i % flowerColors.length]);
-        instFlowerMesh.setColorAt(i, tmpCol);
+        instLeafMesh.setMatrixAt(i, dummy.matrix);
+
+        const colHex = flowerColors[i % flowerColors.length];
+        for (let k = 0; k < 3; k++) {
+          const ang = s.r2 * 6.28 + (k * Math.PI * 2) / 3;
+          const rad = 0.28 * sc;
+          dummy.position.set(s.x + Math.cos(ang) * rad, 0.28 * sc, s.z + Math.sin(ang) * rad);
+          dummy.rotation.set(0.3, ang, 0.2);
+          dummy.scale.setScalar(sc);
+          dummy.updateMatrix();
+          instBlossomMesh.setMatrixAt(bIdx, dummy.matrix);
+          tmpCol.setHex(colHex);
+          instBlossomMesh.setColorAt(bIdx, tmpCol);
+          bIdx++;
+        }
       }
-      instFlowerMesh.instanceMatrix.needsUpdate = true;
-      if (instFlowerMesh.instanceColor) instFlowerMesh.instanceColor.needsUpdate = true;
-      scene.add(instFlowerMesh);
+      instLeafMesh.instanceMatrix.needsUpdate = true;
+      instBlossomMesh.instanceMatrix.needsUpdate = true;
+      if (instBlossomMesh.instanceColor) instBlossomMesh.instanceColor.needsUpdate = true;
+      scene.add(instLeafMesh, instBlossomMesh);
     }
 
     
@@ -4571,7 +4595,7 @@
         registerSolidBox(ct.tx, 0.45, ct.tz, 1.0, 0.45, 0.6, 0);
 
         loadKenneyModel('./models/bench.glb', 'furniture', 'bench', { targetWidth: 1.9 }, () => createFallbackFence()).then((res) => {
-          res.object.position.set(ct.tx, 0.02, ct.tz - 1.05);
+          res.object.position.set(ct.tx, 0.02, ct.tz - 1.38);
           scene.add(res.object);
         });
       }
@@ -4605,8 +4629,8 @@
 
       // Traffic lights, curved street lamps & stop signs with solid colliders
       const trafficLightCoords = [
-        [8.4, -8.4, 0], [-8.4, 8.4, Math.PI], [8.4, 8.4, -Math.PI / 2], [-8.4, -8.4, Math.PI / 2],
-        [145, -8.4, 0], [-145, 8.4, Math.PI], [8.4, -145, 0], [-8.4, 145, Math.PI]
+        [9.8, -9.8, 0], [-9.8, 9.8, Math.PI], [9.8, 9.8, -Math.PI / 2], [-9.8, -9.8, Math.PI / 2],
+        [152, -9.8, 0], [-152, 9.8, Math.PI], [9.8, -152, 0], [-9.8, 152, Math.PI]
       ];
       for (const [tx, tz, ry] of trafficLightCoords) {
         spawnStaticProp('./models/traffic-light.glb', 'prop', 'traffic', tx, tz, ry, 4.2, () => createFallbackStreetProp('traffic'), 'box');
@@ -4624,8 +4648,8 @@
       }
 
       const stopSignCoords = [
-        [8.6, -14, 0], [-8.6, 14, Math.PI], [14, 8.6, -Math.PI / 2], [-14, -8.6, Math.PI / 2],
-        [114, 108, 0], [-114, 108, 0], [-42, -22, 0]
+        [9.8, -15, Math.PI], [-9.8, 15, 0], [15, 9.8, Math.PI / 2], [-15, -9.8, -Math.PI / 2],
+        [114, 108, 0], [-114, 108, 0]
       ];
       for (const [sx, sz, ry] of stopSignCoords) {
         spawnStaticProp('./models/road-sign-stop.glb', 'prop', 'stop', sx, sz, ry, 2.8, () => createFallbackStreetProp('stop'), 'box');
@@ -5069,23 +5093,26 @@
       const billboards = [
         { x: 13.5, z: -28, rotY: -Math.PI / 2, text: 'ХРЯК-КОЛА', bg: '#dc2626' },
         { x: -13.5, z: 36, rotY: Math.PI / 2, text: 'ТАНКИ У ДЕДА', bg: '#3f6212' },
-        { x: -46, z: -14.5, rotY: 0, text: 'АВТОСАЛОН БЕЗ ПРАВ', bg: '#2563eb' },
+        { x: -76, z: -14.5, rotY: 0, text: 'АВТОСАЛОН БЕЗ ПРАВ', bg: '#2563eb' },
         { x: 64, z: 14.5, rotY: Math.PI, text: 'ХРЯК-КОЛА', bg: '#ea580c' }
       ];
       for (const bb of billboards) {
         const bg = new THREE.Group();
         bg.position.set(bb.x, 0, bb.z);
         bg.rotation.y = bb.rotY;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.2, 8), legMat);
-        post.position.y = 2.6;
+        // Stop pole cleanly at bottom of sign (y=4.3) so it NEVER clips through the text!
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 4.35, 8), legMat);
+        post.position.set(0, 2.175, 0);
+        const capBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 0.38), legMat);
+        capBar.position.set(0, 4.3, 0);
         const board = new THREE.Mesh(
           new THREE.BoxGeometry(6.4, 2.2, 0.28),
           new THREE.MeshBasicMaterial({ map: createSignTexture(bb.text, bb.bg) })
         );
-        board.position.y = 5.4;
-        bg.add(post, board);
+        board.position.set(0, 5.45, 0);
+        bg.add(post, capBar, board);
         scene.add(bg);
-        registerSolidBox(bb.x, 2.6, bb.z, 0.35, 2.6, 0.35, 0);
+        registerSolidBox(bb.x, 2.2, bb.z, 0.35, 2.2, 0.35, 0);
       }
 
       // Bus Stops & Benches along Main Avenue sidewalks
@@ -5109,7 +5136,15 @@
         roof.position.set(0, 2.55, 0);
         const seat = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 0.55), benchWoodMat);
         seat.position.set(0, 0.55, -0.35);
-        sg.add(back, roof, seat);
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.55, 0.45), legMat);
+        legL.position.set(-1.2, 0.275, -0.35);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.55, 0.45), legMat);
+        legR.position.set(1.2, 0.275, -0.35);
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.55, 0.14), legMat);
+        pL.position.set(-1.85, 1.275, -0.75);
+        const pR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.55, 0.14), legMat);
+        pR.position.set(1.85, 1.275, -0.75);
+        sg.add(back, roof, seat, legL, legR, pL, pR);
         scene.add(sg);
         registerSolidBox(bs.x, 1.25, bs.z, 1.9, 1.25, 0.85, bs.rotY);
       }
@@ -5127,6 +5162,11 @@
         seat.position.y = 0.48;
         const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 0.1), benchWoodMat);
         back.position.set(0, 0.78, -0.22);
+        for (const lx of [-0.9, 0.9]) {
+          const bLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.48), legMat);
+          bLeg.position.set(lx, 0.24, 0);
+          bg.add(bLeg);
+        }
         bg.add(seat, back);
         scene.add(bg);
       }
@@ -9508,8 +9548,10 @@
     function requestAndroidLandscapeFullscreen() {
       try {
         const docEl = document.documentElement;
-        if (!document.fullscreenElement && docEl && docEl.requestFullscreen) {
-          docEl.requestFullscreen().catch(() => {});
+        const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+        if (!document.fullscreenElement && !document.webkitFullscreenElement && reqFs) {
+          const p = reqFs.call(docEl);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
         }
       } catch (_) {}
       try {
@@ -9517,6 +9559,34 @@
           screen.orientation.lock('landscape').catch(() => {});
         }
       } catch (_) {}
+    }
+
+    // Attempt fullscreen immediately on page load (works in Android WebView / TWA / PWA)
+    requestAndroidLandscapeFullscreen();
+    window.addEventListener('load', requestAndroidLandscapeFullscreen, { once: true });
+
+    // And guarantee fullscreen on the very first touch or click anywhere on the screen
+    function autoEnterFullscreenOnGesture() {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        requestAndroidLandscapeFullscreen();
+      }
+    }
+    window.addEventListener('pointerdown', autoEnterFullscreenOnGesture, { passive: true });
+    window.addEventListener('touchstart', autoEnterFullscreenOnGesture, { passive: true });
+
+    const btnFullscreenEl = document.getElementById('btn-fullscreen');
+    if (btnFullscreenEl) {
+      btnFullscreenEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          try {
+            const exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exitFs) exitFs.call(document);
+          } catch (_) {}
+        } else {
+          requestAndroidLandscapeFullscreen();
+        }
+      });
     }
 
     function enterPlayingState() {
