@@ -836,8 +836,9 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 12px 16px;
       pointer-events: auto;
+      touch-action: pan-y;
     }
 
     .modal-backdrop.active {
@@ -948,27 +949,52 @@
     }
 
     .dialog-card {
-      background: rgba(11, 17, 32, 0.93);
+      background: rgba(11, 17, 32, 0.94);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 3px solid rgba(250, 204, 21, 0.55);
       border-radius: 22px;
-      padding: 18px 22px;
+      padding: 14px 18px;
       color: #fff;
       width: min(94vw, 740px);
-      max-height: 84vh;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
+      max-height: 88vh;
+      overflow: hidden;
       box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 10px;
+      touch-action: pan-y;
+    }
+
+    .dialog-card.narrow {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
     }
 
     .dialog-card * {
       touch-action: pan-y;
+    }
+
+    #skins-scroll-area {
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: calc(88vh - 72px);
+      overflow-y: scroll;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      padding-right: 4px;
+      padding-bottom: 6px;
+    }
+
+    #skins-scroll-area::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    #skins-scroll-area::-webkit-scrollbar-thumb {
+      background: rgba(250, 204, 21, 0.6);
+      border-radius: 999px;
     }
 
     .dialog-card.narrow {
@@ -1290,7 +1316,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <div id="skins-grid" class="skins-grid"></div>
+      <div id="skins-scroll-area"><div id="skins-grid" class="skins-grid"></div></div>
     </div>
   </div>
 
@@ -1434,7 +1460,7 @@
 
           <div class="stat-pill stars-pill" title="Золотые Звёзды">
             <svg viewBox="0 0 24 24" fill="#fbbf24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            <span><span id="stars-val">0</span>/10</span>
+            <span><span id="stars-val">0</span>/15</span>
           </div>
 
           <div id="wanted-pill" class="stat-pill" title="Уровень розыска">
@@ -1462,7 +1488,7 @@
               <line x1="6" y1="8" x2="18" y2="8"/>
               <line x1="6" y1="16" x2="18" y2="16"/>
             </svg>
-            <span><span id="barrels-val">10</span>/10</span>
+            <span><span id="barrels-val">14</span>/14</span>
           </div>
 
           <div id="boost-pill" class="stat-pill">
@@ -2000,13 +2026,13 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.Fog(0x87ceeb, 60, 145);
+    scene.fog = new THREE.Fog(0x87ceeb, 80, 190);
 
     const camera = new THREE.PerspectiveCamera(
       62,
       window.innerWidth / window.innerHeight,
       0.15,
-      150
+      200
     );
 
     const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x6ba84f, 0.94);
@@ -2032,8 +2058,8 @@
       renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = !isLow;
       dirLight.castShadow = !isLow;
-      scene.fog.near = isLow ? 48 : 60;
-      scene.fog.far = isLow ? 125 : 145;
+      scene.fog.near = isLow ? 64 : 80;
+      scene.fog.far = isLow ? 155 : 190;
       renderer.setSize(window.innerWidth, window.innerHeight, false);
 
       const gfxBtn = document.getElementById('btn-setting-gfx');
@@ -2517,7 +2543,7 @@
       for (let i = 0; i < 40; i++) g.fillRect((i * 53) % 248, (i * 97) % 248, 8, 8);
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(38, 38);
+      tex.repeat.set(76, 76);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
@@ -2645,8 +2671,8 @@
     // =========================================================================
     // 260x260 Ground, Boundary Walls & Multi-District Road Network
     // =========================================================================
-    const WORLD_SIZE = 260;
-    const MAP_HALF = WORLD_SIZE / 2; // 130 units from center in all directions
+    const WORLD_SIZE = 520;
+    const MAP_HALF = WORLD_SIZE / 2; // 260 units from center in all directions
 
     const groundMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(WORLD_SIZE + 40, WORLD_SIZE + 40),
@@ -2685,80 +2711,95 @@
       const yellowLineMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
       const dirtMat = new THREE.MeshLambertMaterial({ color: 0xb48454 });
       const basePadMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+      const parkingMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
 
-      // Main North-South Avenue (x = 0, z from -122 to +122)
-      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(11, 244), roadMat);
+      // Main North-South Super-Highway (x = 0, z from -248 to +248, wide 14 units for high speed)
+      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(14, 496), roadMat);
       roadNS.rotation.x = -Math.PI / 2;
       roadNS.position.set(0, 0.012, 0);
       roadNS.receiveShadow = true;
       scene.add(roadNS);
 
-      for (const sx of [-6.8, 6.8]) {
-        const sw = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 244), curbMat);
+      for (const sx of [-8.4, 8.4]) {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 496), curbMat);
         sw.rotation.x = -Math.PI / 2;
         sw.position.set(sx, 0.015, 0);
         sw.receiveShadow = true;
         scene.add(sw);
       }
 
-      // Main East-West Boulevard (z = 0, x from -122 to +122)
-      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(244, 11), roadMat);
+      // Main East-West Boulevard (z = 0, x from -248 to +248, wide 14 units)
+      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(496, 14), roadMat);
       roadEW.rotation.x = -Math.PI / 2;
       roadEW.position.set(0, 0.011, 0);
       roadEW.receiveShadow = true;
       scene.add(roadEW);
 
-      for (const sz of [-6.8, 6.8]) {
-        const sw = new THREE.Mesh(new THREE.PlaneGeometry(244, 2.6), curbMat);
+      for (const sz of [-8.4, 8.4]) {
+        const sw = new THREE.Mesh(new THREE.PlaneGeometry(496, 2.8), curbMat);
         sw.rotation.x = -Math.PI / 2;
         sw.position.set(0, 0.014, sz);
         sw.receiveShadow = true;
         scene.add(sw);
       }
 
-      // Outer Ring Connectors (at x = ±65 and z = ±65)
-      for (const rx of [-65, 65]) {
-        const r = new THREE.Mesh(new THREE.PlaneGeometry(9, 140), roadMat);
+      // Outer Ring Connectors linking all 4 distant districts (at x = ±145 and z = ±145)
+      for (const rx of [-145, 145]) {
+        const r = new THREE.Mesh(new THREE.PlaneGeometry(11, 310), roadMat);
         r.rotation.x = -Math.PI / 2;
         r.position.set(rx, 0.010, 0);
         r.receiveShadow = true;
         scene.add(r);
       }
-      for (const rz of [-65, 65]) {
-        const r = new THREE.Mesh(new THREE.PlaneGeometry(140, 9), roadMat);
+      for (const rz of [-145, 145]) {
+        const r = new THREE.Mesh(new THREE.PlaneGeometry(310, 11), roadMat);
         r.rotation.x = -Math.PI / 2;
         r.position.set(0, 0.010, rz);
         r.receiveShadow = true;
         scene.add(r);
       }
 
-      // District 3 (Farm & Camp, South-West) warm soil patch
-      const farmGround = new THREE.Mesh(new THREE.PlaneGeometry(76, 76), dirtMat);
+      // Suburban Parking Lot Lot-Pad between Pig's Suburb & Highway (x = -56, z = -34)
+      const parkingPad = new THREE.Mesh(new THREE.PlaneGeometry(34, 26), parkingMat);
+      parkingPad.rotation.x = -Math.PI / 2;
+      parkingPad.position.set(-56, 0.013, -34);
+      parkingPad.receiveShadow = true;
+      scene.add(parkingPad);
+
+      for (let px = -68; px <= -44; px += 6) {
+        const bayLine = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 6.2), lineMat);
+        bayLine.rotation.x = -Math.PI / 2;
+        bayLine.position.set(px, 0.017, -41);
+        scene.add(bayLine);
+      }
+
+      // District 3 (Farm & Camp, Far South-West) warm soil patch
+      const farmGround = new THREE.Mesh(new THREE.PlaneGeometry(118, 118), dirtMat);
       farmGround.rotation.x = -Math.PI / 2;
-      farmGround.position.set(-72, 0.008, 72);
+      farmGround.position.set(-155, 0.008, 155);
       farmGround.receiveShadow = true;
       scene.add(farmGround);
 
-      // District 4 (Secret Base & Stunt Park, South-East) concrete tarmac pad
-      const stuntPad = new THREE.Mesh(new THREE.PlaneGeometry(82, 82), basePadMat);
+      // District 4 (Secret Base & Stunt Park, Far South-East) concrete tarmac pad
+      const stuntPad = new THREE.Mesh(new THREE.PlaneGeometry(124, 124), basePadMat);
       stuntPad.rotation.x = -Math.PI / 2;
-      stuntPad.position.set(74, 0.009, 74);
+      stuntPad.position.set(158, 0.009, 158);
       stuntPad.receiveShadow = true;
       scene.add(stuntPad);
 
-      // Centerline road markings
-      const dashGeoNS = new THREE.PlaneGeometry(0.28, 3.0);
-      for (let z = -118; z <= 118; z += 7) {
-        if (Math.abs(z) < 8 || Math.abs(Math.abs(z) - 65) < 6) continue;
+      // Centerline road markings across 520x520
+      const dashGeoNS = new THREE.PlaneGeometry(0.32, 3.4);
+      for (let z = -240; z <= 240; z += 8) {
+        if (Math.abs(z) < 10 || Math.abs(Math.abs(z) - 145) < 7) continue;
         const dash = new THREE.Mesh(dashGeoNS, lineMat);
         dash.rotation.x = -Math.PI / 2;
         dash.position.set(0, 0.018, z);
         scene.add(dash);
       }
 
-      const dashGeoEW = new THREE.PlaneGeometry(3.0, 0.28);
-      for (let x = -118; x <= 118; x += 7) {
-        if (Math.abs(x) < 8 || Math.abs(Math.abs(x) - 65) < 6) continue;
+      const dashGeoEW = new THREE.PlaneGeometry(3.4, 0.32);
+      for (let x = -240; x <= 240; x += 8) {
+        if (Math.abs(x) < 10 || Math.abs(Math.abs(x) - 145) < 7) continue;
         const dash = new THREE.Mesh(dashGeoEW, yellowLineMat);
         dash.rotation.x = -Math.PI / 2;
         dash.position.set(x, 0.018, 0);
@@ -2766,14 +2807,14 @@
       }
 
       // Crosswalk zebra stripes at central intersection
-      const stripeGeo = new THREE.PlaneGeometry(0.65, 2.2);
-      for (let i = -3.8; i <= 3.8; i += 1.52) {
+      const stripeGeo = new THREE.PlaneGeometry(0.75, 2.5);
+      for (let i = -4.6; i <= 4.6; i += 1.84) {
         const s1 = new THREE.Mesh(stripeGeo, lineMat);
         s1.rotation.x = -Math.PI / 2;
-        s1.position.set(i, 0.019, 6.6);
+        s1.position.set(i, 0.019, 8.2);
         scene.add(s1);
         const s2 = s1.clone();
-        s2.position.z = -6.6;
+        s2.position.z = -8.2;
         scene.add(s2);
       }
     }
@@ -2781,22 +2822,23 @@
 
     // District indicator update
     function getDistrictNameForPos(x, z) {
-      if (x < -16 && z < -16) return 'Пригород Хряка';
-      if (x < -16 && z > 16) return 'Ферма и Лагерь';
-      if (x > 16 && z > 16) return 'Секретная База';
+      if (Math.abs(x) <= 14 || Math.abs(z) <= 14) return 'Скоростное Шоссе';
+      if (x < -14 && z < -14) return 'Пригород Хряка';
+      if (x < -14 && z > 14) return 'Ферма и Лагерь';
+      if (x > 14 && z > 14) return 'Секретная База';
       return 'Центр Города';
     }
 
     // Fluffy Low-Poly Clouds across 260x260 sky
     const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     const clouds = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 22; i++) {
       const cg = new THREE.Group();
-      const main = new THREE.Mesh(new THREE.BoxGeometry(10 + (i % 3) * 3, 2.4, 5.2), cloudMat);
-      const puff = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.2, 4.2), cloudMat);
+      const main = new THREE.Mesh(new THREE.BoxGeometry(12 + (i % 3) * 3, 2.6, 5.6), cloudMat);
+      const puff = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.4, 4.4), cloudMat);
       puff.position.set(1.8, 1.5, 0.4);
       cg.add(main, puff);
-      cg.position.set(-115 + i * 18, 34 + (i % 3) * 5, -100 + ((i * 37) % 200));
+      cg.position.set(-240 + i * 22, 36 + (i % 3) * 6, -220 + ((i * 67) % 440));
       scene.add(cg);
       clouds.push(cg);
     }
@@ -2866,10 +2908,13 @@
       world.addBody(body);
     }
 
-    // Ramps in City Center + Secret Base & Stunt Park
-    buildRamp(0, -26, Math.PI, 5.2, 8.0, 2.5);
-    buildRamp(58, 56, 0, 6.0, 9.2, 3.2);
-    buildRamp(86, 86, Math.PI, 6.0, 9.2, 3.4);
+    // Highway Stunt Ramp Chain + Secret Base & Stunt Park Ramps
+    buildRamp(0, -34, Math.PI, 6.4, 9.0, 2.8);
+    buildRamp(0, -96, Math.PI, 6.4, 9.6, 3.2);
+    buildRamp(0, 72, 0, 6.4, 9.2, 3.0);
+    buildRamp(96, 0, Math.PI * 0.5, 6.4, 9.2, 3.0);
+    buildRamp(132, 134, 0, 6.6, 10.0, 3.5);
+    buildRamp(176, 178, Math.PI, 6.6, 10.0, 3.6);
 
     // =========================================================================
     // Fallback Low-Poly Generators for All District Props & Vehicles
@@ -3390,7 +3435,92 @@
     const goldenStars = [];
     let collectedStarCount = 0;
 
-    async function spawnStaticProp(url, category, subType, x, z, rotY, targetHeight, fallbackFn, addCollider = true) {
+    const solidStaticBoxes = [];
+
+    function registerSolidBox(x, y, z, halfX, halfY, halfZ, rotY = 0) {
+      const body = new CANNON.Body({
+        mass: 0,
+        material: matGround,
+        shape: new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)),
+        position: new CANNON.Vec3(x, y, z)
+      });
+      body.quaternion.setFromEuler(0, rotY, 0);
+      world.addBody(body);
+      solidStaticBoxes.push({
+        x, y, z, halfX, halfY, halfZ, rotY,
+        cos: Math.cos(-rotY),
+        sin: Math.sin(-rotY)
+      });
+      return body;
+    }
+
+    // Hard OBB push-out solver so the player pig NEVER clips through any house, wall, or prop
+    function enforceSolidStaticCollisions() {
+      if (currentCar) return;
+      const px = playerBody.position.x;
+      const py = playerBody.position.y;
+      const pz = playerBody.position.z;
+      const r = PLAYER_RADIUS;
+
+      for (let i = 0; i < solidStaticBoxes.length; i++) {
+        const b = solidStaticBoxes[i];
+        // Quick vertical overlap check
+        if (py + r < b.y - b.halfY || py - r > b.y + b.halfY) continue;
+
+        // Transform player center into box's local XZ space
+        const dx = px - b.x;
+        const dz = pz - b.z;
+        const lx = dx * b.cos - dz * b.sin;
+        const lz = dx * b.sin + dz * b.cos;
+
+        const clampedX = Math.max(-b.halfX, Math.min(b.halfX, lx));
+        const clampedZ = Math.max(-b.halfZ, Math.min(b.halfZ, lz));
+        const offX = lx - clampedX;
+        const offZ = lz - clampedZ;
+        const distSq = offX * offX + offZ * offZ;
+
+        if (distSq < r * r) {
+          let pushLX = 0;
+          let pushLZ = 0;
+          if (distSq > 1e-6) {
+            const dist = Math.sqrt(distSq);
+            const overlap = r - dist;
+            pushLX = (offX / dist) * overlap;
+            pushLZ = (offZ / dist) * overlap;
+          } else {
+            // Inside box interior: push out along nearest face
+            const penX = b.halfX - Math.abs(lx) + r;
+            const penZ = b.halfZ - Math.abs(lz) + r;
+            if (penX < penZ) {
+              pushLX = (lx >= 0 ? 1 : -1) * penX;
+            } else {
+              pushLZ = (lz >= 0 ? 1 : -1) * penZ;
+            }
+          }
+
+          // Rotate local push-out vector back to world XZ
+          const invCos = b.cos;
+          const invSin = -b.sin;
+          const wx = pushLX * invCos - pushLZ * invSin;
+          const wz = pushLX * invSin + pushLZ * invCos;
+
+          playerBody.position.x += wx;
+          playerBody.position.z += wz;
+          const normLen = Math.hypot(wx, wz);
+          if (normLen > 1e-5) {
+            const nx = wx / normLen;
+            const nz = wz / normLen;
+            const vn = playerBody.velocity.x * nx + playerBody.velocity.z * nz;
+            if (vn < 0) {
+              playerBody.velocity.x -= vn * nx;
+              playerBody.velocity.z -= vn * nz;
+            }
+          }
+        }
+      }
+    }
+
+    async function spawnStaticProp(url, category, subType, x, z, rotY, targetHeight, fallbackFn, colliderMode = 'box') {
       const res = await loadKenneyModel(url, category, subType, { targetHeight }, fallbackFn);
       const obj = res.object;
       obj.position.set(x, 0, z);
@@ -3398,21 +3528,31 @@
       scene.add(obj);
       obj.updateMatrixWorld(true);
 
-      if (addCollider) {
+      if (colliderMode !== 'none') {
         obj.traverse((m) => {
           if (m.isMesh) cameraObstacles.push(m);
         });
-        const halfX = Math.max(0.45, res.size.x / 2);
-        const halfY = Math.max(0.6, res.size.y / 2);
-        const halfZ = Math.max(0.45, res.size.z / 2);
-        const body = new CANNON.Body({
-          mass: 0,
-          material: matGround,
-          shape: new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)),
-          position: new CANNON.Vec3(x, halfY, z)
-        });
-        body.quaternion.setFromEuler(0, rotY, 0);
-        world.addBody(body);
+
+        if (colliderMode === 'arch') {
+          // Two solid side pillars for park-entrance.glb so player walks under the arch cleanly without passing through pillars
+          const halfSpan = Math.max(2.6, res.size.x * 0.41);
+          const pillarHalf = Math.max(0.55, res.size.x * 0.09);
+          const halfY = Math.max(2.5, res.size.y / 2);
+          const halfZ = Math.max(0.6, res.size.z / 2);
+          const c = Math.cos(rotY);
+          const s = Math.sin(rotY);
+          for (const side of [-1, 1]) {
+            const px = x + side * halfSpan * c;
+            const pz = z - side * halfSpan * s;
+            registerSolidBox(px, halfY, pz, pillarHalf, halfY, halfZ, rotY);
+          }
+        } else {
+          // Exact unrotated local box dimensions (res.size was measured before rotY!)
+          const halfX = Math.max(0.35, res.size.x / 2);
+          const halfY = Math.max(0.5, res.size.y / 2);
+          const halfZ = Math.max(0.35, res.size.z / 2);
+          registerSolidBox(x, halfY, z, halfX, halfY, halfZ, rotY);
+        }
       }
       return res;
     }
@@ -3427,7 +3567,7 @@
         rotY,
         targetHeight,
         () => createFallbackBuilding(fbColor, fbRoof, fbFloors),
-        true
+        'box'
       );
     }
 
@@ -3449,13 +3589,7 @@
         if (m.isMesh) cameraObstacles.push(m);
       });
 
-      const trunkBody = new CANNON.Body({
-        mass: 0,
-        material: matGround,
-        shape: new CANNON.Cylinder(0.55, 0.55, 3.5, 6),
-        position: new CANNON.Vec3(x, 1.75, z)
-      });
-      world.addBody(trunkBody);
+      registerSolidBox(x, 1.75, z, 0.62, 1.75, 0.62, 0);
     }
 
     const homeInteractables = {
@@ -3503,13 +3637,7 @@
         houseGroup.add(m);
         cameraObstacles.push(m);
 
-        const b = new CANNON.Body({
-          mass: 0,
-          material: matGround,
-          shape: new CANNON.Box(new CANNON.Vec3(w / 2, h / 2, d / 2)),
-          position: new CANNON.Vec3(hx + lx, ly, hz + lz)
-        });
-        world.addBody(b);
+        registerSolidBox(hx + lx, ly, hz + lz, w / 2, h / 2, d / 2, 0);
       }
 
       addWallBox(0, H / 2, -D / 2, W, H, wallT);
@@ -3545,13 +3673,7 @@
       loadKenneyModel('./models/bedDouble.glb', 'furniture', 'bed', { targetLength: 2.7 }, createFallbackBed).then((res) => {
         res.object.position.set(bedWorldX, 0.02, bedWorldZ);
         scene.add(res.object);
-        const b = new CANNON.Body({
-          mass: 0,
-          material: matGround,
-          shape: new CANNON.Box(new CANNON.Vec3(res.size.x / 2, res.size.y / 2, res.size.z / 2)),
-          position: new CANNON.Vec3(bedWorldX, res.size.y / 2, bedWorldZ)
-        });
-        world.addBody(b);
+        registerSolidBox(bedWorldX, res.size.y / 2, bedWorldZ, res.size.x / 2, res.size.y / 2, res.size.z / 2, 0);
       });
 
       // 2. Fridge (Speed boost)
@@ -3562,13 +3684,7 @@
       loadKenneyModel('./models/kitchenFridge.glb', 'furniture', 'fridge', { targetHeight: 2.35 }, createFallbackFridge).then((res) => {
         res.object.position.set(fridgeWorldX, 0.02, fridgeWorldZ);
         scene.add(res.object);
-        const b = new CANNON.Body({
-          mass: 0,
-          material: matGround,
-          shape: new CANNON.Box(new CANNON.Vec3(res.size.x / 2, res.size.y / 2, res.size.z / 2)),
-          position: new CANNON.Vec3(fridgeWorldX, res.size.y / 2, fridgeWorldZ)
-        });
-        world.addBody(b);
+        registerSolidBox(fridgeWorldX, res.size.y / 2, fridgeWorldZ, res.size.x / 2, res.size.y / 2, res.size.z / 2, 0);
       });
 
       // 3. Modern TV
@@ -3580,13 +3696,7 @@
         res.object.position.set(tvWorldX, 0.02, tvWorldZ);
         res.object.rotation.y = -Math.PI / 2;
         scene.add(res.object);
-        const b = new CANNON.Body({
-          mass: 0,
-          material: matGround,
-          shape: new CANNON.Box(new CANNON.Vec3(res.size.z / 2, res.size.y / 2, res.size.x / 2)),
-          position: new CANNON.Vec3(tvWorldX, res.size.y / 2, tvWorldZ)
-        });
-        world.addBody(b);
+        registerSolidBox(tvWorldX, res.size.y / 2, tvWorldZ, res.size.z / 2, res.size.y / 2, res.size.x / 2, 0);
       });
 
       // 4. Dining Table with Watermelon (watermelon.glb) & Burger (burger.glb)
@@ -3608,13 +3718,7 @@
       tableLeg.position.set(tableX, 0.425, tableZ);
       scene.add(tableLeg);
 
-      const tableBody = new CANNON.Body({
-        mass: 0,
-        material: matGround,
-        shape: new CANNON.Box(new CANNON.Vec3(1.05, 0.46, 0.625)),
-        position: new CANNON.Vec3(tableX, 0.46, tableZ)
-      });
-      world.addBody(tableBody);
+      registerSolidBox(tableX, 0.46, tableZ, 1.05, 0.46, 0.625, 0);
 
       loadKenneyModel('./models/watermelon.glb', 'furniture', 'watermelon', { targetMaxDim: 0.56 }, () => createFallbackFood(false)).then((res) => {
         res.object.position.set(tableX - 0.45, 0.92, tableZ);
@@ -3643,16 +3747,21 @@
     }
 
     const STAR_COORDS = [
-      { x: 0, z: -34 },      // Over central ramp jump
-      { x: 32, z: -32 },     // City Center skyscraper plaza
-      { x: 86, z: -45 },     // East Downtown avenue
-      { x: -22.5, z: -20.5 },// Inside Pig's House
-      { x: -78, z: -42 },    // Suburb cottage garden
-      { x: -72, z: 54 },     // Farm windmill courtyard
-      { x: -95, z: 95 },     // Campfire & tent clearing
-      { x: 58, z: 68 },      // Secret Base stunt ramp apex
-      { x: 96, z: 96 },      // Deep Secret Base bunker
-      { x: 0, z: 95 }        // South Highway
+      { x: 0, z: -44 },       // 1. Central Highway first ramp jump
+      { x: 0, z: -108 },      // 2. North Highway second ramp apex
+      { x: 56, z: -56 },      // 3. City Center skyscraper plaza
+      { x: 165, z: -75 },     // 4. East Downtown financial quarter
+      { x: 165, z: -185 },    // 5. Far North-East Skyscraper Spire
+      { x: -22.5, z: -20.5 }, // 6. Inside Pig's House
+      { x: -56, z: -34 },     // 7. Suburban Parking Lot
+      { x: -165, z: -95 },    // 8. Far North-West Suburb avenue
+      { x: -155, z: 128 },    // 9. Farm Windmill courtyard
+      { x: -185, z: 185 },    // 10. Forest Campfire & Tents
+      { x: -75, z: 165 },     // 11. South Farm Pasture
+      { x: 0, z: 84 },        // 12. South Highway stunt ramp
+      { x: 132, z: 146 },     // 13. Secret Base Stunt Ramp
+      { x: 188, z: 188 },     // 14. Deep Secret Base Bunker
+      { x: 112, z: 0 }        // 15. East Speed Highway Ramp
     ];
 
     async function spawnGoldenStars() {
@@ -3691,40 +3800,45 @@
       // DISTRICT 1: Центр Города (North-East & Central Skyscrapers, Lights, Signs)
       // -----------------------------------------------------------------------
       const skyscrapers = [
-        { x: 24, z: -24, rotY: 0, h: 22.0, c: 0x93c5fd, r: 0x1d4ed8 },
-        { x: 46, z: -26, rotY: -Math.PI / 2, h: 25.0, c: 0xc4b5fd, r: 0x5b21b6 },
-        { x: 26, z: -48, rotY: 0, h: 21.0, c: 0x7dd3fc, r: 0x0369a1 },
-        { x: 84, z: -30, rotY: Math.PI, h: 24.0, c: 0x93c5fd, r: 0x1e40af },
-        { x: 84, z: -78, rotY: -Math.PI / 2, h: 22.0, c: 0xa5b4fc, r: 0x3730a3 },
-        { x: 34, z: -86, rotY: 0, h: 20.0, c: 0xbae6fd, r: 0x0284c7 }
+        { x: 34, z: -34, rotY: 0, h: 23.0, c: 0x93c5fd, r: 0x1d4ed8 },
+        { x: 64, z: -36, rotY: -Math.PI / 2, h: 26.0, c: 0xc4b5fd, r: 0x5b21b6 },
+        { x: 36, z: -68, rotY: 0, h: 22.0, c: 0x7dd3fc, r: 0x0369a1 },
+        { x: 118, z: -48, rotY: Math.PI, h: 25.0, c: 0x93c5fd, r: 0x1e40af },
+        { x: 168, z: -64, rotY: -Math.PI / 2, h: 27.0, c: 0xa5b4fc, r: 0x3730a3 },
+        { x: 116, z: -118, rotY: 0, h: 24.0, c: 0xbae6fd, r: 0x0284c7 },
+        { x: 175, z: -175, rotY: Math.PI, h: 28.0, c: 0x93c5fd, r: 0x1d4ed8 },
+        { x: 68, z: -172, rotY: 0, h: 21.0, c: 0xc4b5fd, r: 0x5b21b6 }
       ];
       for (const s of skyscrapers) {
         spawnCityBuilding('./models/building-skyscraper-a.glb', 'sky', s.x, s.z, s.rotY, s.h, s.c, s.r, 6);
       }
 
-      // Traffic lights, curved street lamps & stop signs along main roads
+      // Traffic lights, curved street lamps & stop signs with solid colliders
       const trafficLightCoords = [
-        [6.8, -6.8, 0], [-6.8, 6.8, Math.PI], [6.8, 6.8, -Math.PI / 2], [-6.8, -6.8, Math.PI / 2],
-        [65, -6.8, 0], [-65, 6.8, Math.PI], [6.8, -65, 0], [-6.8, 65, Math.PI]
+        [8.4, -8.4, 0], [-8.4, 8.4, Math.PI], [8.4, 8.4, -Math.PI / 2], [-8.4, -8.4, Math.PI / 2],
+        [145, -8.4, 0], [-145, 8.4, Math.PI], [8.4, -145, 0], [-8.4, 145, Math.PI]
       ];
       for (const [tx, tz, ry] of trafficLightCoords) {
-        spawnStaticProp('./models/traffic-light.glb', 'prop', 'traffic', tx, tz, ry, 4.2, () => createFallbackStreetProp('traffic'), false);
+        spawnStaticProp('./models/traffic-light.glb', 'prop', 'traffic', tx, tz, ry, 4.2, () => createFallbackStreetProp('traffic'), 'box');
       }
 
       const streetLampCoords = [
-        [7.2, -22, -Math.PI / 2], [7.2, -45, -Math.PI / 2], [7.2, 22, -Math.PI / 2], [7.2, 45, -Math.PI / 2],
-        [-7.2, -22, Math.PI / 2], [-7.2, 22, Math.PI / 2], [24, -7.2, 0], [45, -7.2, 0], [-24, 7.2, Math.PI], [-45, 7.2, Math.PI]
+        [8.8, -32, -Math.PI / 2], [8.8, -75, -Math.PI / 2], [8.8, -120, -Math.PI / 2],
+        [8.8, 32, -Math.PI / 2], [8.8, 85, -Math.PI / 2], [8.8, 130, -Math.PI / 2],
+        [-8.8, -32, Math.PI / 2], [-8.8, 32, Math.PI / 2], [-8.8, 95, Math.PI / 2],
+        [36, -8.8, 0], [88, -8.8, 0], [132, -8.8, 0],
+        [-36, 8.8, Math.PI], [-88, 8.8, Math.PI], [-132, 8.8, Math.PI]
       ];
       for (const [lx, lz, ry] of streetLampCoords) {
-        spawnStaticProp('./models/light-curved.glb', 'prop', 'lamp', lx, lz, ry, 4.6, () => createFallbackStreetProp('lamp'), false);
+        spawnStaticProp('./models/light-curved.glb', 'prop', 'lamp', lx, lz, ry, 4.6, () => createFallbackStreetProp('lamp'), 'box');
       }
 
       const stopSignCoords = [
-        [7.0, -11, 0], [-7.0, 11, Math.PI], [11, 7.0, -Math.PI / 2], [-11, -7.0, Math.PI / 2],
-        [44, 42, 0], [-44, 42, 0]
+        [8.6, -14, 0], [-8.6, 14, Math.PI], [14, 8.6, -Math.PI / 2], [-14, -8.6, Math.PI / 2],
+        [114, 108, 0], [-114, 108, 0], [-42, -22, 0]
       ];
       for (const [sx, sz, ry] of stopSignCoords) {
-        spawnStaticProp('./models/road-sign-stop.glb', 'prop', 'stop', sx, sz, ry, 2.8, () => createFallbackStreetProp('stop'), false);
+        spawnStaticProp('./models/road-sign-stop.glb', 'prop', 'stop', sx, sz, ry, 2.8, () => createFallbackStreetProp('stop'), 'box');
       }
 
       // -----------------------------------------------------------------------
@@ -3733,47 +3847,50 @@
       buildPigsHouse();
 
       const suburbCottages = [
-        { url: './models/building-type-a.glb', sub: 'a', x: -45, z: -22, rotY: 0, h: 8.8, c: 0xfef08a, r: 0xef4444, f: 2 },
-        { url: './models/building-type-b.glb', sub: 'b', x: -24, z: -46, rotY: Math.PI / 2, h: 9.4, c: 0xfdba74, r: 0x9a3412, f: 2 },
-        { url: './models/building-type-c.glb', sub: 'c', x: -48, z: -48, rotY: 0, h: 9.0, c: 0x86efac, r: 0x15803d, f: 2 },
-        { url: './models/building-type-a.glb', sub: 'a', x: -84, z: -26, rotY: Math.PI / 2, h: 9.2, c: 0xfca5a5, r: 0x991b1b, f: 2 },
-        { url: './models/building-type-b.glb', sub: 'b', x: -84, z: -56, rotY: 0, h: 9.6, c: 0xfde047, r: 0xb45309, f: 2 },
-        { url: './models/building-type-c.glb', sub: 'c', x: -48, z: -84, rotY: Math.PI, h: 9.0, c: 0x67e8f9, r: 0x0e7490, f: 2 }
+        { url: './models/building-type-a.glb', sub: 'a', x: -86, z: -34, rotY: 0, h: 9.0, c: 0xfef08a, r: 0xef4444, f: 2 },
+        { url: './models/building-type-b.glb', sub: 'b', x: -32, z: -72, rotY: Math.PI / 2, h: 9.4, c: 0xfdba74, r: 0x9a3412, f: 2 },
+        { url: './models/building-type-c.glb', sub: 'c', x: -86, z: -76, rotY: 0, h: 9.2, c: 0x86efac, r: 0x15803d, f: 2 },
+        { url: './models/building-type-a.glb', sub: 'a', x: -168, z: -46, rotY: Math.PI / 2, h: 9.5, c: 0xfca5a5, r: 0x991b1b, f: 2 },
+        { url: './models/building-type-b.glb', sub: 'b', x: -168, z: -98, rotY: 0, h: 9.8, c: 0xfde047, r: 0xb45309, f: 2 },
+        { url: './models/building-type-c.glb', sub: 'c', x: -102, z: -172, rotY: Math.PI, h: 9.4, c: 0x67e8f9, r: 0x0e7490, f: 2 },
+        { url: './models/building-type-a.glb', sub: 'a', x: -172, z: -172, rotY: 0, h: 9.6, c: 0xf9a8d4, r: 0xbe185d, f: 2 }
       ];
       for (const c of suburbCottages) {
         spawnCityBuilding(c.url, c.sub, c.x, c.z, c.rotY, c.h, c.c, c.r, c.f);
       }
 
       // -----------------------------------------------------------------------
-      // DISTRICT 3: Ферма и Лагерь (South-West — Windmill, Tent, Campfire)
+      // DISTRICT 3: Ферма и Лагерь (Far South-West — Windmill, Barn, Tents, Campfire)
       // -----------------------------------------------------------------------
-      spawnStaticProp('./models/windmill.glb', 'prop', 'windmill', -72, 54, 0.35, 13.5, createFallbackWindmill, true);
-      spawnCityBuilding('./models/building-type-b.glb', 'b', -44, 48, Math.PI, 8.6, 0xfdba74, 0x9a3412, 2);
-      spawnStaticProp('./models/tent.glb', 'prop', 'tent', -92, 88, 0.6, 3.6, createFallbackTent, true);
-      spawnStaticProp('./models/tent.glb', 'prop', 'tent', -82, 96, -0.4, 3.4, createFallbackTent, true);
-      spawnStaticProp('./models/campfire-pit.glb', 'prop', 'campfire', -86, 86, 0, 1.1, createFallbackCampfire, false);
+      spawnStaticProp('./models/windmill.glb', 'prop', 'windmill', -155, 128, 0.35, 14.5, createFallbackWindmill, 'box');
+      spawnCityBuilding('./models/building-type-b.glb', 'b', -116, 118, Math.PI, 9.0, 0xfdba74, 0x9a3412, 2);
+      spawnCityBuilding('./models/building-type-a.glb', 'a', -116, 168, Math.PI / 2, 8.8, 0xfef08a, 0xdc2626, 2);
+      spawnStaticProp('./models/tent.glb', 'prop', 'tent', -192, 178, 0.6, 3.8, createFallbackTent, 'box');
+      spawnStaticProp('./models/tent.glb', 'prop', 'tent', -178, 194, -0.4, 3.6, createFallbackTent, 'box');
+      spawnStaticProp('./models/campfire-pit.glb', 'prop', 'campfire', -184, 182, 0, 1.2, createFallbackCampfire, 'box');
 
-      const campLight = new THREE.PointLight(0xff7b00, 4.5, 16);
-      campLight.position.set(-86, 1.8, 86);
+      const campLight = new THREE.PointLight(0xff7b00, 4.8, 18);
+      campLight.position.set(-184, 2.0, 182);
       scene.add(campLight);
 
       // -----------------------------------------------------------------------
-      // DISTRICT 4: Секретная База и Парк Трюков (South-East — Park Entrance, Springs)
+      // DISTRICT 4: Секретная База и Парк Трюков (Far South-East — Arch, Springs)
       // -----------------------------------------------------------------------
-      spawnStaticProp('./models/park-entrance.glb', 'prop', 'arch', 46, 38, 0, 7.2, createFallbackArch, false);
+      spawnStaticProp('./models/park-entrance.glb', 'prop', 'arch', 118, 108, 0, 7.6, createFallbackArch, 'arch');
 
-      // 4 Spring Trampolines launching pig onto roofs and upper platforms
-      spawnSpringTrampoline(42, 46, 24.0);
-      spawnSpringTrampoline(74, 52, 26.0);
-      spawnSpringTrampoline(-14, -22, 22.0); // Right beside Pig's House to bounce onto the roof!
-      spawnSpringTrampoline(16, -24, 27.0);  // Beside City Center skyscraper
+      // Spring Trampolines across Stunt Park, Highway & Suburb
+      spawnSpringTrampoline(112, 122, 25.0);
+      spawnSpringTrampoline(158, 132, 27.0);
+      spawnSpringTrampoline(0, -64, 24.5);     // Highway spring chain between ramps!
+      spawnSpringTrampoline(-14, -22, 22.5);   // Beside Pig's House
+      spawnSpringTrampoline(22, -34, 28.0);    // Beside City Center skyscraper
 
-      // Scenic trees distributed across all 4 districts
+      // Scenic trees distributed across all 4 districts (each with solid trunk collider)
       const trees = [
-        [-12, -34, 7.2], [-34, -12, 6.8], [-64, -36, 7.6], [-64, -72, 7.4],
-        [14, -34, 7.0], [64, -48, 7.5], [102, -52, 7.8],
-        [-32, 34, 7.4], [-58, 74, 7.6], [-102, 66, 7.2], [-66, 102, 7.5],
-        [34, 48, 7.0], [104, 62, 7.4], [62, 104, 7.2]
+        [-14, -38, 7.2], [-38, -14, 6.8], [-115, -45, 7.6], [-125, -115, 7.4], [-195, -68, 7.6],
+        [18, -42, 7.0], [92, -68, 7.5], [195, -92, 7.8], [135, -165, 7.4],
+        [-45, 48, 7.4], [-95, 135, 7.6], [-198, 125, 7.2], [-135, 198, 7.5],
+        [48, 52, 7.0], [198, 125, 7.4], [125, 198, 7.2]
       ];
       for (const [tx, tz, th] of trees) {
         spawnCityTree(tx, tz, th);
@@ -3800,7 +3917,7 @@
         getProgress: (st) => (Math.min(5, st.crates) + Math.min(2, st.barrels)) / 7,
         isComplete: (st) => st.crates >= 5 && st.barrels >= 2,
         reward: 500,
-        targetCoord: { x: -64.0, z: 62.0 }
+        targetCoord: { x: -145.0, z: 145.0 }
       },
       {
         id: 2,
@@ -3846,7 +3963,7 @@
         getProgress: (st) => ((st.boardedTank ? 1 : 0) * 0.25) + (Math.min(3, st.carsDestroyed) / 3) * 0.75,
         isComplete: (st) => st.boardedTank && st.carsDestroyed >= 3,
         reward: 500,
-        targetCoord: { x: 76.0, z: 72.0 }
+        targetCoord: { x: 162.0, z: 158.0 }
       }
     ];
 
@@ -4160,13 +4277,17 @@
     }
 
     const VEHICLE_SPECS = [
-      { id: 'sports', name: 'Спорткар', url: './models/sedan-sports.glb', x: 3.1, z: -12.0, rotY: 0, length: 3.9, maxSpeed: 28, accel: 34, turnRate: 2.55, seatOffset: { x: 0, yAdd: -0.52, z: -0.08 } },
-      { id: 'police', name: 'Полиция', url: './models/police.glb', x: -3.1, z: 12.5, rotY: Math.PI, length: 4.0, maxSpeed: 26, accel: 32, turnRate: 2.45, seatOffset: { x: 0, yAdd: -0.50, z: -0.08 } },
-      { id: 'taxi', name: 'Такси', url: './models/taxi.glb', x: 14.0, z: 3.1, rotY: -Math.PI / 2, length: 3.9, maxSpeed: 25, accel: 30, turnRate: 2.45, seatOffset: { x: 0, yAdd: -0.50, z: -0.08 } },
-      { id: 'speedster', name: 'Суперкар', url: './models/vehicle-speedster.glb', x: 38.0, z: -3.1, rotY: Math.PI / 2, length: 4.1, maxSpeed: 28, accel: 38, turnRate: 2.75, seatOffset: { x: 0, yAdd: -0.56, z: -0.10 } },
-      { id: 'monster', name: 'Бигфут', url: './models/vehicle-monster-truck.glb', x: 52.0, z: -16.0, rotY: Math.PI, length: 4.5, maxSpeed: 26, accel: 30, turnRate: 2.35, seatOffset: { x: 0, yAdd: -0.62, z: -0.05 } },
-      { id: 'tractor', name: 'Трактор', url: './models/tractor.glb', x: -56.0, z: 54.0, rotY: Math.PI / 2, length: 3.7, maxSpeed: 20, accel: 26, turnRate: 2.65, seatOffset: { x: 0, yAdd: -0.58, z: -0.25 } },
-      { id: 'tank', name: 'Танк', url: './models/Tank.glb', x: 76.0, z: 72.0, rotY: -Math.PI / 4, length: 5.0, maxSpeed: 22, accel: 26, turnRate: 2.1, seatOffset: { x: 0, yAdd: -0.45, z: -0.15 }, isTank: true }
+      { id: 'sports', name: 'Спорткар', url: './models/sedan-sports.glb', x: 3.5, z: -14.0, rotY: 0, length: 3.9, maxSpeed: 37, accel: 42, turnRate: 2.65, seatOffset: { x: 0, yAdd: -0.52, z: -0.08 } },
+      { id: 'police', name: 'Полиция', url: './models/police.glb', x: -3.5, z: 14.5, rotY: Math.PI, length: 4.0, maxSpeed: 30, accel: 34, turnRate: 2.50, seatOffset: { x: 0, yAdd: -0.50, z: -0.08 } },
+      { id: 'taxi', name: 'Такси', url: './models/taxi.glb', x: 16.0, z: 3.5, rotY: -Math.PI / 2, length: 3.9, maxSpeed: 28, accel: 32, turnRate: 2.45, seatOffset: { x: 0, yAdd: -0.50, z: -0.08 } },
+      { id: 'speedster', name: 'Суперкар', url: './models/vehicle-speedster.glb', x: 48.0, z: -3.5, rotY: Math.PI / 2, modelYawOffset: Math.PI, length: 4.1, maxSpeed: 39, accel: 46, turnRate: 2.85, seatOffset: { x: 0, yAdd: -0.56, z: -0.10 } },
+      { id: 'monster', name: 'Бигфут', url: './models/vehicle-monster-truck.glb', x: 84.0, z: -22.0, rotY: Math.PI, modelYawOffset: Math.PI, length: 4.5, maxSpeed: 30, accel: 34, turnRate: 2.40, seatOffset: { x: 0, yAdd: -0.62, z: -0.05 } },
+      { id: 'tractor', name: 'Трактор', url: './models/tractor.glb', x: -138.0, z: 136.0, rotY: Math.PI / 2, length: 3.7, maxSpeed: 22, accel: 28, turnRate: 2.65, seatOffset: { x: 0, yAdd: -0.58, z: -0.25 } },
+      { id: 'tank', name: 'Танк', url: './models/Tank.glb', x: 162.0, z: 158.0, rotY: -Math.PI / 4, length: 5.0, maxSpeed: 24, accel: 28, turnRate: 2.15, seatOffset: { x: 0, yAdd: -0.45, z: -0.15 }, isTank: true },
+      // Suburban Parking Lot vehicles (between Suburb & Highway)
+      { id: 'taxi', name: 'Такси', url: './models/taxi.glb', x: -65.0, z: -41.0, rotY: 0, length: 3.9, maxSpeed: 28, accel: 32, turnRate: 2.45, seatOffset: { x: 0, yAdd: -0.50, z: -0.08 } },
+      { id: 'sports', name: 'Спорткар', url: './models/sedan-sports.glb', x: -53.0, z: -41.0, rotY: 0, length: 3.9, maxSpeed: 37, accel: 42, turnRate: 2.65, seatOffset: { x: 0, yAdd: -0.52, z: -0.08 } },
+      { id: 'police', name: 'Полиция', url: './models/police.glb', x: -47.0, z: -41.0, rotY: 0, length: 4.0, maxSpeed: 30, accel: 34, turnRate: 2.50, seatOffset: { x: 0, yAdd: -0.50, z: -0.08 } }
     ];
 
     async function createVehicleEntity(spec, isPursuitUnit = false) {
@@ -4174,7 +4295,7 @@
         spec.url,
         'car',
         spec.id,
-        { targetLength: spec.length, alignLongestToZ: true },
+        { targetLength: spec.length, alignLongestToZ: true, extraRotY: spec.modelYawOffset || 0 },
         () => createFallbackCar(spec.id)
       );
 
@@ -4497,7 +4618,7 @@
     // =========================================================================
     const dynamicProps = [];
     const pendingExplosions = [];
-    let barrelsRemaining = 10;
+    let barrelsRemaining = 14;
 
     const crateGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
     const crateMat = new THREE.MeshLambertMaterial({ map: crateTex });
@@ -4551,47 +4672,50 @@
     }
 
     const PROP_SPECS = [
-      // City Center barrels & cones
-      { type: 'barrel', x: 9.2, y: 0.65, z: -9.2 },
-      { type: 'barrel', x: 10.4, y: 0.65, z: -9.8 },
-      { type: 'barrel', x: -9.2, y: 0.65, z: 9.2 },
-      { type: 'barrel', x: 28.0, y: 0.65, z: -12.0 },
+      // City Center & Highway Stunt Chain barrels & cones
+      { type: 'barrel', x: 10.2, y: 0.65, z: -10.2 },
+      { type: 'barrel', x: 11.4, y: 0.65, z: -10.8 },
+      { type: 'barrel', x: -10.2, y: 0.65, z: 10.2 },
+      { type: 'barrel', x: 4.2, y: 0.65, z: -52.0 },
+      { type: 'barrel', x: -4.2, y: 0.65, z: -82.0 },
+      { type: 'barrel', x: 4.2, y: 0.65, z: 96.0 },
+      { type: 'barrel', x: 76.0, y: 0.65, z: 4.2 },
 
-      // Farm & Camp crates, fences & barrels
-      { type: 'barrel', x: -64.0, y: 0.65, z: 62.0 },
-      { type: 'barrel', x: -65.2, y: 0.65, z: 62.4 },
-      { type: 'crate', x: -60.0, y: 0.6, z: 58.0 },
-      { type: 'crate', x: -61.3, y: 0.6, z: 58.0 },
-      { type: 'crate', x: -60.65, y: 1.8, z: 58.0 },
-      { type: 'crate', x: -78.0, y: 0.6, z: 78.0 },
-      { type: 'crate', x: -79.3, y: 0.6, z: 78.0 },
-      { type: 'fence', x: -52.0, y: 0.6, z: 52.0, rotY: 0 },
-      { type: 'fence', x: -54.6, y: 0.6, z: 52.0, rotY: 0 },
-      { type: 'fence', x: -57.2, y: 0.6, z: 52.0, rotY: 0 },
-      { type: 'fence', x: -68.0, y: 0.6, z: 74.0, rotY: 0 },
-      { type: 'fence', x: -70.6, y: 0.6, z: 74.0, rotY: 0 },
+      // Farm & Camp crates, fences & barrels (South-West)
+      { type: 'barrel', x: -145.0, y: 0.65, z: 145.0 },
+      { type: 'barrel', x: -146.2, y: 0.65, z: 145.4 },
+      { type: 'crate', x: -140.0, y: 0.6, z: 138.0 },
+      { type: 'crate', x: -141.3, y: 0.6, z: 138.0 },
+      { type: 'crate', x: -140.65, y: 1.8, z: 138.0 },
+      { type: 'crate', x: -162.0, y: 0.6, z: 162.0 },
+      { type: 'crate', x: -163.3, y: 0.6, z: 162.0 },
+      { type: 'fence', x: -132.0, y: 0.6, z: 132.0, rotY: 0 },
+      { type: 'fence', x: -134.6, y: 0.6, z: 132.0, rotY: 0 },
+      { type: 'fence', x: -137.2, y: 0.6, z: 132.0, rotY: 0 },
+      { type: 'fence', x: -150.0, y: 0.6, z: 156.0, rotY: 0 },
+      { type: 'fence', x: -152.6, y: 0.6, z: 156.0, rotY: 0 },
 
-      // Secret Base & Stunt Park barrel/crate pyramids!
-      { type: 'barrel', x: 64.0, y: 0.65, z: 68.0 },
-      { type: 'barrel', x: 65.2, y: 0.65, z: 68.0 },
-      { type: 'barrel', x: 64.6, y: 1.92, z: 68.0 },
-      { type: 'barrel', x: 88.0, y: 0.65, z: 64.0 },
-      { type: 'crate', x: 68.0, y: 0.6, z: 78.0 },
-      { type: 'crate', x: 69.3, y: 0.6, z: 78.0 },
-      { type: 'crate', x: 70.6, y: 0.6, z: 78.0 },
-      { type: 'crate', x: 68.65, y: 1.8, z: 78.0 },
-      { type: 'crate', x: 69.95, y: 1.8, z: 78.0 },
-      { type: 'crate', x: 69.3, y: 3.0, z: 78.0 },
+      // Secret Base & Stunt Park barrel/crate pyramids (South-East)
+      { type: 'barrel', x: 144.0, y: 0.65, z: 150.0 },
+      { type: 'barrel', x: 145.2, y: 0.65, z: 150.0 },
+      { type: 'barrel', x: 144.6, y: 1.92, z: 150.0 },
+      { type: 'barrel', x: 172.0, y: 0.65, z: 146.0 },
+      { type: 'crate', x: 148.0, y: 0.6, z: 164.0 },
+      { type: 'crate', x: 149.3, y: 0.6, z: 164.0 },
+      { type: 'crate', x: 150.6, y: 0.6, z: 164.0 },
+      { type: 'crate', x: 148.65, y: 1.8, z: 164.0 },
+      { type: 'crate', x: 149.95, y: 1.8, z: 164.0 },
+      { type: 'crate', x: 149.3, y: 3.0, z: 164.0 },
 
       // Suburb fences & road cones
       { type: 'fence', x: -16.0, y: 0.6, z: -13.0, rotY: 0 },
       { type: 'fence', x: -28.0, y: 0.6, z: -13.0, rotY: 0 },
-      { type: 'cone', x: -4.4, y: 0.5, z: -8.6 },
-      { type: 'cone', x: 4.4, y: 0.5, z: -8.6 },
-      { type: 'cone', x: -4.4, y: 0.5, z: 8.6 },
-      { type: 'cone', x: 4.4, y: 0.5, z: 8.6 },
-      { type: 'cone', x: 43.0, y: 0.5, z: 42.0 },
-      { type: 'cone', x: 49.0, y: 0.5, z: 42.0 }
+      { type: 'cone', x: -5.4, y: 0.5, z: -10.2 },
+      { type: 'cone', x: 5.4, y: 0.5, z: -10.2 },
+      { type: 'cone', x: -5.4, y: 0.5, z: 10.2 },
+      { type: 'cone', x: 5.4, y: 0.5, z: 10.2 },
+      { type: 'cone', x: 114.0, y: 0.5, z: 112.0 },
+      { type: 'cone', x: 122.0, y: 0.5, z: 112.0 }
     ];
 
     function clearAllProps() {
@@ -4756,18 +4880,18 @@
     }
 
     const SIDEWALK_ROUTES = [
-      [{ x: 6.8, z: -38 }, { x: 6.8, z: 38 }],
-      [{ x: -6.8, z: 38 }, { x: -6.8, z: -38 }],
-      [{ x: -45, z: 6.8 }, { x: 45, z: 6.8 }],
-      [{ x: 45, z: -6.8 }, { x: -45, z: -6.8 }],
-      [{ x: 6.8, z: -12 }, { x: 38, z: -12 }, { x: 38, z: -38 }, { x: 6.8, z: -38 }],
-      [{ x: -12, z: -12 }, { x: -38, z: -12 }, { x: -38, z: -38 }, { x: -12, z: -38 }],
-      [{ x: -42, z: 42 }, { x: -82, z: 42 }, { x: -82, z: 82 }, { x: -42, z: 82 }],
-      [{ x: -62, z: 48 }, { x: -62, z: 92 }],
-      [{ x: 42, z: 44 }, { x: 82, z: 44 }, { x: 82, z: 84 }, { x: 42, z: 84 }],
-      [{ x: 65, z: -55 }, { x: 65, z: 55 }],
-      [{ x: -65, z: -55 }, { x: -65, z: 55 }],
-      [{ x: -55, z: -65 }, { x: 55, z: -65 }]
+      [{ x: 8.4, z: -75 }, { x: 8.4, z: 75 }],
+      [{ x: -8.4, z: 75 }, { x: -8.4, z: -75 }],
+      [{ x: -85, z: 8.4 }, { x: 85, z: 8.4 }],
+      [{ x: 85, z: -8.4 }, { x: -85, z: -8.4 }],
+      [{ x: 14, z: -18 }, { x: 85, z: -18 }, { x: 85, z: -85 }, { x: 14, z: -85 }],
+      [{ x: -14, z: -18 }, { x: -75, z: -18 }, { x: -75, z: -65 }, { x: -14, z: -65 }],
+      [{ x: -105, z: 105 }, { x: -185, z: 105 }, { x: -185, z: 185 }, { x: -105, z: 185 }],
+      [{ x: -145, z: 115 }, { x: -145, z: 195 }],
+      [{ x: 105, z: 115 }, { x: 185, z: 115 }, { x: 185, z: 185 }, { x: 105, z: 185 }],
+      [{ x: 145, z: -115 }, { x: 145, z: 115 }],
+      [{ x: -145, z: -115 }, { x: -145, z: 115 }],
+      [{ x: -115, z: -145 }, { x: 115, z: -145 }]
     ];
 
     function launchPedestrianRagdoll(ped, sourcePos, forceMag = 48, causeWanted = true) {
@@ -5066,9 +5190,10 @@
     let recoilOffset = 0;
 
     const WEAPON_SPECS = [
-      { id: 'blaster-a', name: 'Бластер-A', url: './models/blaster-a.glb', x: 7.4, z: -2.4, color: 0x22d3ee, cooldown: 0.24, speed: 46, impulse: 48, radius: 0.24 },
-      { id: 'blaster-d', name: 'Плазма-D', url: './models/blaster-d.glb', x: -16.0, z: -13.5, color: 0x4ade80, cooldown: 0.36, speed: 40, impulse: 65, radius: 0.30 },
-      { id: 'blaster-e', name: 'Мега-E', url: './models/blaster-e.glb', x: 52.0, z: 46.0, color: 0xf97316, cooldown: 0.48, speed: 36, impulse: 86, radius: 0.36 }
+      { id: 'blaster-a', name: 'Бластер-A', url: './models/blaster-a.glb', x: 8.8, z: -2.8, color: 0x22d3ee, cooldown: 0.24, speed: 46, impulse: 48, radius: 0.24 },
+      { id: 'blaster-d', name: 'Плазма-D', url: './models/blaster-d.glb', x: -56.0, z: -27.0, color: 0x4ade80, cooldown: 0.36, speed: 40, impulse: 65, radius: 0.30 },
+      { id: 'blaster-e', name: 'Мега-E', url: './models/blaster-e.glb', x: -64.0, z: -27.0, color: 0xf97316, cooldown: 0.48, speed: 36, impulse: 86, radius: 0.36 },
+      { id: 'blaster-e', name: 'Мега-E', url: './models/blaster-e.glb', x: 130.0, z: 118.0, color: 0xf97316, cooldown: 0.48, speed: 36, impulse: 86, radius: 0.36 }
     ];
 
     async function spawnWeaponPickups() {
@@ -6729,7 +6854,7 @@
     // =========================================================================
     const radarCanvas = document.getElementById('radar-canvas');
     const radarCtx = radarCanvas ? radarCanvas.getContext('2d') : null;
-    const RADAR_RANGE = 95; // World units visible from center to edge of radar
+    const RADAR_RANGE = MAP_HALF; // 260-unit radius calibrated for 520x520 world
 
     function renderMiniRadar() {
       if (!radarCtx || gameState !== 'PLAYING') return;
@@ -6763,20 +6888,34 @@
         return { x: cx + rx * scale, y: cy + rz * scale };
       };
 
-      // Draw District Quadrants subtle tint
-      const centerPt = toRadar(0, 0);
-      radarCtx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
-      radarCtx.lineWidth = 7 * scale;
-      const nEnd = toRadar(0, -125);
-      const sEnd = toRadar(0, 125);
-      const wEnd = toRadar(-125, 0);
-      const eEnd = toRadar(125, 0);
+      // Draw 520x520 Main Highways & Ring Roads on Radar
+      radarCtx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+      radarCtx.lineWidth = Math.max(2.2, 14 * scale);
+      const nEnd = toRadar(0, -250);
+      const sEnd = toRadar(0, 250);
+      const wEnd = toRadar(-250, 0);
+      const eEnd = toRadar(250, 0);
       radarCtx.beginPath();
       radarCtx.moveTo(nEnd.x, nEnd.y);
       radarCtx.lineTo(sEnd.x, sEnd.y);
       radarCtx.moveTo(wEnd.x, wEnd.y);
       radarCtx.lineTo(eEnd.x, eEnd.y);
       radarCtx.stroke();
+
+      // Ring connectors (±145)
+      radarCtx.lineWidth = Math.max(1.4, 9 * scale);
+      for (const rCoord of [-145, 145]) {
+        const a1 = toRadar(rCoord, -155);
+        const a2 = toRadar(rCoord, 155);
+        const b1 = toRadar(-155, rCoord);
+        const b2 = toRadar(155, rCoord);
+        radarCtx.beginPath();
+        radarCtx.moveTo(a1.x, a1.y);
+        radarCtx.lineTo(a2.x, a2.y);
+        radarCtx.moveTo(b1.x, b1.y);
+        radarCtx.lineTo(b2.x, b2.y);
+        radarCtx.stroke();
+      }
 
       // Range rings
       radarCtx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
@@ -6905,7 +7044,39 @@
     const uiLayerEl = document.getElementById('ui-layer');
     const skinsGridEl = document.getElementById('skins-grid');
 
+    const skinsScrollAreaEl = document.getElementById('skins-scroll-area');
+
+    // Reliable mobile touch-scroll handler for Skin Shop (works even when WebView overscroll locks)
+    if (skinsScrollAreaEl) {
+      let shopTouchY = 0;
+      let shopStartScroll = 0;
+      let isShopDragging = false;
+
+      skinsScrollAreaEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        isShopDragging = true;
+        shopTouchY = e.touches[0].clientY;
+        shopStartScroll = skinsScrollAreaEl.scrollTop;
+      }, { passive: true });
+
+      skinsScrollAreaEl.addEventListener('touchmove', (e) => {
+        if (!isShopDragging || e.touches.length !== 1) return;
+        e.stopPropagation();
+        const dy = shopTouchY - e.touches[0].clientY;
+        skinsScrollAreaEl.scrollTop = shopStartScroll + dy;
+      }, { passive: true });
+
+      skinsScrollAreaEl.addEventListener('touchend', () => {
+        isShopDragging = false;
+      }, { passive: true });
+
+      skinsScrollAreaEl.addEventListener('touchcancel', () => {
+        isShopDragging = false;
+      }, { passive: true });
+    }
+
     function renderSkinShop() {
+      const prevScroll = skinsScrollAreaEl ? skinsScrollAreaEl.scrollTop : 0;
       updateScoreDisplays();
       skinsGridEl.innerHTML = '';
       for (const item of SKIN_CATALOG) {
@@ -6962,6 +7133,9 @@
 
         card.append(badgeEl, nameEl, descEl, btn);
         skinsGridEl.appendChild(card);
+      }
+      if (skinsScrollAreaEl) {
+        skinsScrollAreaEl.scrollTop = prevScroll;
       }
     }
 
@@ -7346,6 +7520,7 @@
       }
 
       world.step(1 / 60, deltaTime, 3);
+      enforceSolidStaticCollisions();
 
       updateVehicles(deltaTime);
       updatePedestrians(deltaTime);
@@ -7395,7 +7570,7 @@
           addScore(250);
           spawnCoinChaosBurst({ x: st.x, y: 1.2, z: st.z });
           playJumpOink();
-          showToast(`Золотая Звезда ${collectedStarCount}/10! +250`, 1600);
+          showToast(`Золотая Звезда ${collectedStarCount}/15! +250`, 1600);
         }
       }
 
@@ -7588,7 +7763,7 @@
 
       for (const c of clouds) {
         c.position.x += deltaTime * 0.8;
-        if (c.position.x > 135) c.position.x = -135;
+        if (c.position.x > 265) c.position.x = -265;
       }
 
       if (gameState === 'MENU') {
