@@ -367,6 +367,126 @@
     }
 
     
+    
+    /* ==================== WASTED ("ХРЯК В ОТКЛЮЧКЕ") OVERLAY ==================== */
+    #game-canvas.wasted-gray {
+      filter: grayscale(1) contrast(1.18) brightness(0.78);
+      transition: filter 0.35s ease;
+    }
+
+    #wasted-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.35) 0%, rgba(0, 0, 0, 0.78) 100%);
+      pointer-events: none;
+    }
+
+    #wasted-overlay.active {
+      display: flex;
+      animation: wastedPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes wastedPop {
+      0% { transform: scale(1.22); opacity: 0; }
+      100% { transform: scale(1.0); opacity: 1; }
+    }
+
+    .wasted-banner {
+      background: rgba(11, 17, 32, 0.92);
+      border: 4px solid #ef4444;
+      border-radius: 20px;
+      padding: 16px 34px;
+      text-align: center;
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.85), 0 0 28px rgba(239, 68, 68, 0.65);
+    }
+
+    .wasted-title {
+      font-family: 'Russo One', sans-serif;
+      font-size: clamp(28px, 5.8vw, 52px);
+      color: #ef4444;
+      letter-spacing: 2px;
+      text-shadow: 0 4px 0 #450a0a, 0 8px 18px rgba(0, 0, 0, 0.85);
+    }
+
+    .wasted-sub {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 4px;
+      letter-spacing: 0.4px;
+    }
+
+    /* ==================== CRAZY STUNT / FLIP BANNER ==================== */
+    #stunt-banner {
+      position: absolute;
+      top: max(112px, calc(env(safe-area-inset-top) + 102px));
+      left: 50%;
+      transform: translateX(-50%) scale(0.85);
+      background: linear-gradient(135deg, rgba(11, 17, 32, 0.94), rgba(30, 27, 75, 0.94));
+      border: 3px solid #facc15;
+      border-radius: 16px;
+      padding: 8px 20px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 20px rgba(250, 204, 21, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 25;
+    }
+
+    #stunt-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1.0);
+    }
+
+    #stunt-banner-title {
+      font-family: 'Russo One', sans-serif;
+      font-size: 18px;
+      color: #fde047;
+      letter-spacing: 0.8px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    #stunt-banner-sub {
+      font-size: 12px;
+      font-weight: 800;
+      color: #38bdf8;
+      margin-top: 2px;
+    }
+
+    /* Grenade HUD Pill & Throw Arc Button */
+    #grenade-pill {
+      display: none;
+      background: rgba(11, 17, 32, 0.88);
+      color: #bef264;
+      border-color: #84cc16;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.55), 0 0 10px rgba(132, 204, 22, 0.3);
+    }
+
+    #grenade-pill.active {
+      display: flex;
+    }
+
+    #btn-grenade {
+      right: 174px;
+      bottom: 18px;
+      width: 68px;
+      height: 68px;
+      background: linear-gradient(145deg, #65a30d, #365314);
+      border-color: #d9f99d;
+      display: none;
+    }
+
+    #btn-grenade.visible {
+      display: flex;
+    }
+
     /* ==================== STORY QUEST BANNER (TOP HUD) ==================== */
     #quest-hud-banner {
       position: absolute;
@@ -1266,6 +1386,14 @@
     <div class="rotate-text">ПОВЕРНИТЕ ТЕЛЕФОН ГОРИЗОНТАЛЬНО</div>
   </div>
 
+  
+  <div id="wasted-overlay">
+    <div class="wasted-banner">
+      <div class="wasted-title">ХРЯК В ОТКЛЮЧКЕ</div>
+      <div id="wasted-sub-text" class="wasted-sub">Лечение в больнице: -100 очков хаоса</div>
+    </div>
+  </div>
+
   <div id="sleep-overlay">
     <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
@@ -1496,6 +1624,13 @@
             <span><span id="boost-val">10.0</span>с</span>
           </div>
 
+          <div id="grenade-pill" class="stat-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#84cc16" stroke-width="2.3" stroke-linecap="round">
+              <circle cx="12" cy="14" r="6" fill="rgba(132,204,22,0.28)"/><path d="M12 8V5l3-2"/><line x1="15" y1="3" x2="18" y2="5"/>
+            </svg>
+            <span id="grenade-count-val">0</span>
+          </div>
+
           <div id="weapon-pill" class="stat-pill">
             <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.3">
               <circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
@@ -1534,6 +1669,12 @@
       </button>
     </div>
 
+    
+    <div id="stunt-banner">
+      <div id="stunt-banner-title">БЕЗУМНЫЙ ТРЮК! +200</div>
+      <div id="stunt-banner-sub">Дальность полёта: 15 м</div>
+    </div>
+
     <div id="toast">Добро пожаловать в мир Хряка 260x260</div>
 
     <!-- Foot Controls (Landscape: Joystick Bottom-Left, Arc Buttons Bottom-Right) -->
@@ -1559,6 +1700,15 @@
             </svg>
           </span>
           <span class="btn-label">ОГОНЬ</span>
+        </button>
+
+        <button id="btn-grenade" class="arc-btn">
+          <span class="btn-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+              <circle cx="12" cy="14" r="6" fill="rgba(255,255,255,0.22)"/><path d="M12 8V5l3-2"/><line x1="15" y1="3" x2="18" y2="5"/>
+            </svg>
+          </span>
+          <span class="btn-label">ГРАНАТА</span>
         </button>
 
         <button id="btn-jump" class="arc-btn">
@@ -1701,6 +1851,56 @@
       } catch (_) {}
     }
 
+    // =========================================================================
+    // Zero-Latency Web Audio API Buffer Engine (0ms Explosion / Shot / Roar / Oink)
+    // Pre-decodes ./audio/*.mp3 into RAM AudioBuffers & trims leading silence!
+    // =========================================================================
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = AudioCtxClass ? new AudioCtxClass({ latencyHint: 'interactive' }) : null;
+    const masterGain = audioCtx ? audioCtx.createGain() : null;
+    if (masterGain && audioCtx) {
+      masterGain.gain.value = soundEnabled ? 1.0 : 0.0;
+      masterGain.connect(audioCtx.destination);
+    }
+
+    const decodedBuffers = {}; // key -> { buffer: AudioBuffer, trimOffset: number }
+
+    function detectLeadingSilenceSec(audioBuffer, minOffset = 0, threshold = 0.006) {
+      const sr = audioBuffer.sampleRate;
+      const startSample = Math.min(audioBuffer.length - 1, Math.floor(minOffset * sr));
+      const maxScan = Math.min(audioBuffer.length, startSample + Math.floor(0.45 * sr));
+      const ch0 = audioBuffer.getChannelData(0);
+      const ch1 = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : null;
+      for (let i = startSample; i < maxScan; i++) {
+        const amp = ch1 ? Math.max(Math.abs(ch0[i]), Math.abs(ch1[i])) : Math.abs(ch0[i]);
+        if (amp > threshold) {
+          return Math.max(minOffset, Math.max(0, (i - Math.floor(0.004 * sr)) / sr));
+        }
+      }
+      return minOffset;
+    }
+
+    async function preloadWebAudioBuffer(key, url, forcedMinOffset = 0) {
+      if (!audioCtx) return;
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) return;
+        const arrBuf = await resp.arrayBuffer();
+        const audioBuf = await audioCtx.decodeAudioData(arrBuf);
+        const trimOffset = detectLeadingSilenceSec(audioBuf, forcedMinOffset, 0.006);
+        decodedBuffers[key] = { buffer: audioBuf, trimOffset };
+      } catch (_) {}
+    }
+
+    // Preload & decode all 6 MP3s into memory immediately on startup
+    preloadWebAudioBuffer('oink', './audio/oink.mp3', 0.25);
+    preloadWebAudioBuffer('roar', './audio/roar.mp3', 0.0);
+    preloadWebAudioBuffer('shoot', './audio/shoot.mp3', 0.0);
+    preloadWebAudioBuffer('explosion', './audio/explosion.mp3', 0.0);
+    preloadWebAudioBuffer('siren', './audio/siren.mp3', 0.0);
+    preloadWebAudioBuffer('engine', './audio/engine.mp3', 0.0);
+
+    // HTML5 Audio fallback elements + pre-warmed pool for instant playback if WebAudio is still decoding
     function createAudioEl(src, loop = false, volume = 0.8) {
       const a = new Audio(src);
       a.preload = 'auto';
@@ -1716,13 +1916,22 @@
     const sfxSiren = createAudioEl('./audio/siren.mp3', true, 0.0);
     const sfxEngine = createAudioEl('./audio/engine.mp3', true, 0.0);
 
+    // Pre-allocated HTML5 pool so fallback never suffers cloneNode() allocation lag
+    const htmlShootPool = Array.from({ length: 5 }, () => createAudioEl('./audio/shoot.mp3', false, 0.75));
+    const htmlBoomPool = Array.from({ length: 5 }, () => createAudioEl('./audio/explosion.mp3', false, 0.90));
+    let shootPoolIdx = 0;
+    let boomPoolIdx = 0;
+
     let audioUnlocked = false;
     let oinkStopTimer = null;
 
     function unlockAllAudio() {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
       if (audioUnlocked) return;
       audioUnlocked = true;
-      const list = [sfxOink, sfxRoar, sfxShootBase, sfxExplosionBase];
+      const list = [sfxOink, sfxRoar, sfxShootBase, sfxExplosionBase, ...htmlShootPool, ...htmlBoomPool];
       for (const el of list) {
         try {
           el.muted = true;
@@ -1746,17 +1955,54 @@
       }
     }
 
-    window.addEventListener('pointerdown', unlockAllAudio, { once: true });
-    window.addEventListener('touchstart', unlockAllAudio, { once: true, passive: true });
-    window.addEventListener('keydown', unlockAllAudio, { once: true });
+    window.addEventListener('pointerdown', unlockAllAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAllAudio, { passive: true });
+    window.addEventListener('keydown', unlockAllAudio, { passive: true });
 
     function ensureAudio() {
-      unlockAllAudio();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      if (!audioUnlocked) unlockAllAudio();
+    }
+
+    function playWebAudioOneShot(key, volume = 0.85, maxDuration = 0, rateJitter = 0) {
+      if (!audioCtx || !masterGain) return false;
+      const entry = decodedBuffers[key];
+      if (!entry || !entry.buffer) return false;
+
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+
+      try {
+        const src = audioCtx.createBufferSource();
+        src.buffer = entry.buffer;
+        if (rateJitter > 0) {
+          src.playbackRate.value = 1.0 + (Math.random() - 0.5) * rateJitter;
+        }
+        const gainNode = audioCtx.createGain();
+        gainNode.gain.value = volume;
+        src.connect(gainNode);
+        gainNode.connect(masterGain);
+
+        const offset = Math.min(entry.trimOffset, Math.max(0, entry.buffer.duration - 0.05));
+        if (maxDuration > 0) {
+          src.start(0, offset, maxDuration);
+        } else {
+          src.start(0, offset);
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     function playJumpOink() {
       if (!soundEnabled) return;
-      unlockAllAudio();
+      ensureAudio();
+      if (playWebAudioOneShot('oink', 0.84, 1.05, 0.06)) return;
+
       try {
         clearTimeout(oinkStopTimer);
         sfxOink.pause();
@@ -1772,22 +2018,48 @@
       } catch (_) {}
     }
 
-    function playClonedOneShot(baseAudio, volume = 0.8) {
-      if (!soundEnabled) return;
-      unlockAllAudio();
+    function playPooledHtmlShot(pool, isBoom) {
       try {
-        const clone = baseAudio.cloneNode();
-        clone.volume = volume;
-        clone.play().catch(() => {});
+        const idx = isBoom ? (boomPoolIdx = (boomPoolIdx + 1) % pool.length) : (shootPoolIdx = (shootPoolIdx + 1) % pool.length);
+        const el = pool[idx];
+        el.pause();
+        el.currentTime = 0;
+        el.volume = isBoom ? 0.9 : 0.75;
+        el.play().catch(() => {});
       } catch (_) {}
     }
+
+    // Web Audio API zero-gap loop controllers for Siren & Engine
+    let sirenWebNode = null;
+    let sirenWebGain = null;
+    let engineWebNode = null;
+    let engineWebGain = null;
 
     function startSirenLoop() {
       if (!soundEnabled || wantedStars <= 0 || gameState !== 'PLAYING') {
         stopSirenLoop();
         return;
       }
-      unlockAllAudio();
+      ensureAudio();
+      const entry = decodedBuffers['siren'];
+      if (audioCtx && masterGain && entry && entry.buffer) {
+        if (!sirenWebNode) {
+          try {
+            const src = audioCtx.createBufferSource();
+            src.buffer = entry.buffer;
+            src.loop = true;
+            const g = audioCtx.createGain();
+            g.gain.value = 0.55;
+            src.connect(g);
+            g.connect(masterGain);
+            src.start(0, entry.trimOffset);
+            sirenWebNode = src;
+            sirenWebGain = g;
+          } catch (_) {}
+        }
+        return;
+      }
+
       try {
         sfxSiren.loop = true;
         sfxSiren.volume = 0.55;
@@ -1799,6 +2071,11 @@
     }
 
     function stopSirenLoop() {
+      if (sirenWebNode) {
+        try { sirenWebNode.stop(); sirenWebNode.disconnect(); } catch (_) {}
+        sirenWebNode = null;
+        sirenWebGain = null;
+      }
       try {
         sfxSiren.pause();
         sfxSiren.currentTime = 0;
@@ -1811,7 +2088,27 @@
         stopEngineLoop();
         return;
       }
-      unlockAllAudio();
+      ensureAudio();
+      const entry = decodedBuffers['engine'];
+      if (audioCtx && masterGain && entry && entry.buffer) {
+        if (!engineWebNode) {
+          try {
+            const src = audioCtx.createBufferSource();
+            src.buffer = entry.buffer;
+            src.loop = true;
+            src.playbackRate.value = 0.9;
+            const g = audioCtx.createGain();
+            g.gain.value = 0.52;
+            src.connect(g);
+            g.connect(masterGain);
+            src.start(0, entry.trimOffset);
+            engineWebNode = src;
+            engineWebGain = g;
+          } catch (_) {}
+        }
+        return;
+      }
+
       try {
         sfxEngine.loop = true;
         sfxEngine.playbackRate = 0.9;
@@ -1824,6 +2121,11 @@
     }
 
     function stopEngineLoop() {
+      if (engineWebNode) {
+        try { engineWebNode.stop(); engineWebNode.disconnect(); } catch (_) {}
+        engineWebNode = null;
+        engineWebGain = null;
+      }
       try {
         sfxEngine.pause();
         sfxEngine.currentTime = 0;
@@ -1833,6 +2135,9 @@
     }
 
     function syncLoopedAudioWithState() {
+      if (masterGain && audioCtx) {
+        masterGain.gain.setValueAtTime(soundEnabled ? 1.0 : 0.0, audioCtx.currentTime);
+      }
       if (!soundEnabled || gameState !== 'PLAYING') {
         stopSirenLoop();
         stopEngineLoop();
@@ -1847,8 +2152,9 @@
 
     function playSound(type) {
       if (!soundEnabled) return;
+      ensureAudio();
       if (type === 'ram') {
-        unlockAllAudio();
+        if (playWebAudioOneShot('roar', 0.88, 0, 0.05)) return;
         try {
           sfxRoar.pause();
           sfxRoar.currentTime = 0;
@@ -1856,9 +2162,11 @@
           sfxRoar.play().catch(() => {});
         } catch (_) {}
       } else if (type === 'laser' || type === 'shoot') {
-        playClonedOneShot(sfxShootBase, 0.75);
+        if (playWebAudioOneShot('shoot', 0.76, 0, 0.08)) return;
+        playPooledHtmlShot(htmlShootPool, false);
       } else if (type === 'boom' || type === 'explosion') {
-        playClonedOneShot(sfxExplosionBase, 0.9);
+        if (playWebAudioOneShot('explosion', 0.94, 0, 0.08)) return;
+        playPooledHtmlShot(htmlBoomPool, true);
       } else if (type === 'oink') {
         playJumpOink();
       }
@@ -1977,16 +2285,81 @@
 
     function addScore(pts) {
       const mult = getCurrentSkinStats().scoreMult || 1.0;
-      chaosScore += Math.round(pts * mult);
+      const gained = Math.round(pts * mult);
+      chaosScore += gained;
       updateScoreDisplays();
       saveSkinProgress();
+      if (typeof recordQuestEvent === 'function') recordQuestEvent('score_gained', gained);
     }
 
     let pigHP = 100;
+    let isWasted = false;
+    let wastedTimer = 0;
+    let timeScale = 1.0;
+    const wastedOverlayEl = document.getElementById('wasted-overlay');
+    const wastedSubTextEl = document.getElementById('wasted-sub-text');
+
+    function triggerWastedState() {
+      if (isWasted) return;
+      isWasted = true;
+      wastedTimer = 2.2;
+      timeScale = 0.25;
+      resetJoystick();
+      lockedMoveActive = false;
+      isRamming = false;
+
+      if (currentCar) {
+        exitCar();
+      }
+
+      const penalty = Math.min(chaosScore, 100);
+      chaosScore = Math.max(0, chaosScore - 100);
+      updateScoreDisplays();
+      saveSkinProgress();
+
+      wantedStars = 0;
+      wantedDecayTimer = 0;
+      updateWantedUI();
+      stopSirenLoop();
+      stopEngineLoop();
+
+      canvas.classList.add('wasted-gray');
+      if (wastedSubTextEl) {
+        wastedSubTextEl.textContent = penalty > 0
+          ? `Лечение: -${penalty} очков хаоса • Возрождение у Дома Хряка`
+          : 'Возрождение у Дома Хряка';
+      }
+      if (wastedOverlayEl) wastedOverlayEl.classList.add('active');
+    }
+
+    function completeWastedRespawn() {
+      isWasted = false;
+      wastedTimer = 0;
+      timeScale = 1.0;
+      canvas.classList.remove('wasted-gray');
+      if (wastedOverlayEl) wastedOverlayEl.classList.remove('active');
+
+      setPigHP(100);
+      wantedStars = 0;
+      updateWantedUI();
+      stopSirenLoop();
+
+      playerBody.wakeUp();
+      playerBody.position.set(-22.5, 1.4, -13.5);
+      playerBody.velocity.set(0, 0, 0);
+      pigYaw = Math.PI;
+      targetCameraYaw = 0;
+      switchAnim('idle');
+      showToast('Хряк выписался из больницы у своего дома', 2000);
+    }
+
     function setPigHP(val) {
-      pigHP = Math.max(10, Math.min(100, Math.round(val)));
+      pigHP = Math.max(0, Math.min(100, Math.round(val)));
       hpValEl.textContent = String(pigHP);
       hpBarFill.style.width = `${pigHP}%`;
+      if (pigHP <= 0 && !isWasted && gameState === 'PLAYING') {
+        triggerWastedState();
+      }
     }
 
     function setSoundEnabled(flag) {
@@ -3595,7 +3968,10 @@
     const homeInteractables = {
       bedPos: new THREE.Vector3(),
       fridgePos: new THREE.Vector3(),
-      tvPos: new THREE.Vector3()
+      tvPos: new THREE.Vector3(),
+      tableFoodPos: new THREE.Vector3(),
+      watermelonMesh: null,
+      burgerMesh: null
     };
 
     function buildPigsHouse() {
@@ -3720,14 +4096,18 @@
 
       registerSolidBox(tableX, 0.46, tableZ, 1.05, 0.46, 0.625, 0);
 
+      homeInteractables.tableFoodPos.set(tableX, 0.92, tableZ);
+
       loadKenneyModel('./models/watermelon.glb', 'furniture', 'watermelon', { targetMaxDim: 0.56 }, () => createFallbackFood(false)).then((res) => {
         res.object.position.set(tableX - 0.45, 0.92, tableZ);
         scene.add(res.object);
+        homeInteractables.watermelonMesh = res.object;
       });
 
       loadKenneyModel('./models/burger.glb', 'furniture', 'burger', { targetMaxDim: 0.46 }, () => createFallbackFood(true)).then((res) => {
         res.object.position.set(tableX + 0.45, 0.92, tableZ);
         scene.add(res.object);
+        homeInteractables.burgerMesh = res.object;
       });
     }
 
@@ -4079,14 +4459,61 @@
 
     spawnGrandpaBoarNPC();
 
+    
+    const ENDLESS_CONTRACTS = [
+      {
+        id: 'c_cars',
+        title: 'Контракт: Авто-Хаос',
+        descTemplate: (st) => `Взорви любые машины (${Math.min(3, st.cCars)}/3)`,
+        getProgress: (st) => Math.min(3, st.cCars) / 3,
+        isComplete: (st) => st.cCars >= 3,
+        reward: 300
+      },
+      {
+        id: 'c_peds',
+        title: 'Контракт: Свиной Боулинг',
+        descTemplate: (st) => `Сбей прохожих (${Math.min(5, st.cPeds)}/5)`,
+        getProgress: (st) => Math.min(5, st.cPeds) / 5,
+        isComplete: (st) => st.cPeds >= 5,
+        reward: 300
+      },
+      {
+        id: 'c_score',
+        title: 'Контракт: Сборщик Хаоса',
+        descTemplate: (st) => `Набери очки хаоса (${Math.min(400, st.cScoreEarned)}/400)`,
+        getProgress: (st) => Math.min(400, st.cScoreEarned) / 400,
+        isComplete: (st) => st.cScoreEarned >= 400,
+        reward: 300
+      },
+      {
+        id: 'c_stunt',
+        title: 'Контракт: Каскадёр',
+        descTemplate: (st) => `Выполни безумный трюк на машине (${Math.min(1, st.cStunts)}/1)`,
+        getProgress: (st) => Math.min(1, st.cStunts),
+        isComplete: (st) => st.cStunts >= 1,
+        reward: 300
+      }
+    ];
+
+    let activeContractIdx = 0;
+    let contractStats = { cCars: 0, cPeds: 0, cScoreEarned: 0, cStunts: 0 };
+
+    function startNextEndlessContract() {
+      activeContractIdx = (activeContractIdx + 1) % ENDLESS_CONTRACTS.length;
+      contractStats = { cCars: 0, cPeds: 0, cScoreEarned: 0, cStunts: 0 };
+      refreshQuestHUD();
+    }
+
     function refreshQuestHUD() {
       if (!questTitleTextEl) return;
 
       if (questSave.missionIndex >= STORY_MISSIONS.length) {
-        questTitleTextEl.textContent = 'Все 4 миссии выполнены!';
-        questStepBadgeEl.textContent = '4/4';
-        questDescTextEl.textContent = 'Легенда города Хряка — полный хаос!';
-        questBarFillEl.style.width = '100%';
+        const contract = ENDLESS_CONTRACTS[activeContractIdx];
+        questTitleTextEl.textContent = contract.title;
+        questStepBadgeEl.textContent = '+300';
+        questDescTextEl.textContent = contract.descTemplate(contractStats);
+        const pct = Math.max(0, Math.min(100, Math.round(contract.getProgress(contractStats) * 100)));
+        questBarFillEl.style.width = `${pct}%`;
         return;
       }
 
@@ -4180,7 +4607,30 @@
     }
 
     function recordQuestEvent(eventType, payload = null) {
-      if (questSave.missionIndex >= STORY_MISSIONS.length || !questSave.accepted) return;
+      if (questSave.missionIndex >= STORY_MISSIONS.length) {
+        const contract = ENDLESS_CONTRACTS[activeContractIdx];
+        let cChanged = false;
+        if (eventType === 'car_destroyed') { contractStats.cCars++; cChanged = true; }
+        else if (eventType === 'ped_hit') { contractStats.cPeds++; cChanged = true; }
+        else if (eventType === 'score_gained') { contractStats.cScoreEarned += Number(payload) || 0; cChanged = true; }
+        else if (eventType === 'stunt_completed') { contractStats.cStunts++; cChanged = true; }
+
+        if (cChanged) {
+          if (contract.isComplete(contractStats)) {
+            chaosScore += contract.reward;
+            updateScoreDisplays();
+            saveSkinProgress();
+            playJumpOink();
+            spawnCoinChaosBurst(currentCar ? currentCar.body.position : playerBody.position);
+            showToast(`${contract.title} выполнен! +${contract.reward} очков`, 2200);
+            startNextEndlessContract();
+          } else {
+            refreshQuestHUD();
+          }
+        }
+        return;
+      }
+      if (!questSave.accepted) return;
       const mId = STORY_MISSIONS[questSave.missionIndex].id;
       let changed = false;
 
@@ -4356,7 +4806,15 @@
         isPursuitUnit,
         sirenMeshes,
         hp: spec.isTank ? 260 : 100,
-        ramCooldown: 0
+        ramCooldown: 0,
+        upsideDownTimer: 0,
+        airborne: false,
+        airStartPos: new THREE.Vector3(),
+        airMaxHeight: 0,
+        airPitchAccum: 0,
+        airRollAccum: 0,
+        trafficRoute: null,
+        trafficWpIndex: 0
       };
 
       body.addEventListener('collide', (e) => {
@@ -4614,6 +5072,79 @@
     spawnVehicles();
 
     // =========================================================================
+    // Ambient Traffic Vehicles (3 Peaceful Cars Cruising Main Roads)
+    // =========================================================================
+    const TRAFFIC_SPECS = [
+      {
+        id: 'taxi',
+        name: 'Городское Такси',
+        url: './models/taxi.glb',
+        x: 3.5,
+        z: -60,
+        rotY: 0,
+        length: 3.9,
+        maxSpeed: 28,
+        accel: 32,
+        turnRate: 2.45,
+        seatOffset: { x: 0, yAdd: -0.50, z: -0.08 },
+        route: [
+          { x: 3.5, z: 141.5 },
+          { x: 141.5, z: 141.5 },
+          { x: 141.5, z: -141.5 },
+          { x: 3.5, z: -141.5 }
+        ]
+      },
+      {
+        id: 'sports',
+        name: 'Спорткар Трафик',
+        url: './models/sedan-sports.glb',
+        x: -3.5,
+        z: 60,
+        rotY: Math.PI,
+        length: 3.9,
+        maxSpeed: 37,
+        accel: 42,
+        turnRate: 2.65,
+        seatOffset: { x: 0, yAdd: -0.52, z: -0.08 },
+        route: [
+          { x: -3.5, z: -141.5 },
+          { x: -141.5, z: -141.5 },
+          { x: -141.5, z: 141.5 },
+          { x: -3.5, z: 141.5 }
+        ]
+      },
+      {
+        id: 'taxi',
+        name: 'Такси Бульвар',
+        url: './models/taxi.glb',
+        x: -90,
+        z: 3.5,
+        rotY: Math.PI / 2,
+        length: 3.9,
+        maxSpeed: 28,
+        accel: 32,
+        turnRate: 2.45,
+        seatOffset: { x: 0, yAdd: -0.50, z: -0.08 },
+        route: [
+          { x: 190, z: 3.5 },
+          { x: 190, z: -3.5 },
+          { x: -190, z: -3.5 },
+          { x: -190, z: 3.5 }
+        ]
+      }
+    ];
+
+    async function spawnTrafficVehicles() {
+      for (const tSpec of TRAFFIC_SPECS) {
+        const car = await createVehicleEntity(tSpec, false);
+        car.trafficRoute = tSpec.route;
+        car.trafficWpIndex = 0;
+      }
+    }
+    spawnTrafficVehicles();
+
+
+    // =========================================================================
     // Interactive Physics Props across All 4 Districts (10 Exploding Barrels, Crates, Fences, Cones)
     // =========================================================================
     const dynamicProps = [];
@@ -4829,6 +5360,77 @@
     const coinGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.08, 12);
     coinGeo.rotateX(Math.PI / 2);
 
+    const groundCoins = [];
+    const pickableCoinGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.09, 14);
+    pickableCoinGeo.rotateX(Math.PI / 2);
+    const pickableCoinMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15,
+      emissive: 0x854d0e,
+      emissiveIntensity: 0.45,
+      metalness: 0.4,
+      roughness: 0.25
+    });
+
+    function dropPickableCoins(pos, count = 4) {
+      for (let i = 0; i < count; i++) {
+        if (groundCoins.length > 48) {
+          const oldest = groundCoins.shift();
+          scene.remove(oldest.mesh);
+        }
+        const m = new THREE.Mesh(pickableCoinGeo, pickableCoinMat);
+        m.position.set(pos.x, Math.max(0.5, pos.y + 0.4), pos.z);
+        m.castShadow = true;
+        scene.add(m);
+        const ang = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+        const spd = 2.6 + Math.random() * 3.4;
+        groundCoins.push({
+          mesh: m,
+          vx: Math.cos(ang) * spd,
+          vy: 5.0 + Math.random() * 3.2,
+          vz: Math.sin(ang) * spd,
+          age: 0
+        });
+      }
+    }
+
+    function updateGroundCoins(dt) {
+      const collectorPos = currentCar ? currentCar.body.position : playerBody.position;
+      const pickupRadius = currentCar ? 2.6 : 1.65;
+
+      for (let i = groundCoins.length - 1; i >= 0; i--) {
+        const c = groundCoins[i];
+        c.age += dt;
+        if (c.age > 28.0) {
+          scene.remove(c.mesh);
+          groundCoins.splice(i, 1);
+          continue;
+        }
+
+        if (c.mesh.position.y > 0.36 || c.vy > 0) {
+          c.vy -= 22.0 * dt;
+          c.mesh.position.x += c.vx * dt;
+          c.mesh.position.y += c.vy * dt;
+          c.mesh.position.z += c.vz * dt;
+          if (c.mesh.position.y <= 0.36) {
+            c.mesh.position.y = 0.36;
+            c.vy = 0;
+            c.vx *= 0.25;
+            c.vz *= 0.25;
+          }
+        }
+        c.mesh.rotation.y += 4.2 * dt;
+
+        const d = Math.hypot(c.mesh.position.x - collectorPos.x, c.mesh.position.z - collectorPos.z);
+        if (d < pickupRadius && Math.abs(c.mesh.position.y - collectorPos.y) < 3.0) {
+          scene.remove(c.mesh);
+          groundCoins.splice(i, 1);
+          addScore(25);
+          playJumpOink();
+          showToast('+25 очков хаоса', 1100);
+        }
+      }
+    }
+
     function spawnCoinChaosBurst(pos) {
       addScore(100);
       const particles = [];
@@ -4921,9 +5523,81 @@
 
       if (wasWalking) {
         addScore(50);
+        dropPickableCoins(ped.body.position, 4);
         recordQuestEvent('ped_hit');
         cameraShake = Math.max(cameraShake, 0.22);
         if (causeWanted) addWantedStars(1);
+      }
+    }
+
+    
+    // =========================================================================
+    // Police Shooting Tracers on 2 & 3 Wanted Stars (Blocked by House Walls)
+    // =========================================================================
+    const policeTracers = [];
+    const tracerGeo = new THREE.BoxGeometry(0.08, 0.08, 1.4);
+    const tracerRaycaster = new THREE.Raycaster();
+    const tmpCopOrigin = new THREE.Vector3();
+    const tmpTargetAim = new THREE.Vector3();
+    const tmpShotDir = new THREE.Vector3();
+
+    function firePoliceBulletAtPlayer(cop) {
+      if (isWasted || gameState !== 'PLAYING' || wantedStars < 2) return;
+
+      const targetCenter = currentCar ? currentCar.body.position : playerBody.position;
+      tmpCopOrigin.set(cop.body.position.x, cop.body.position.y + 0.35, cop.body.position.z);
+      tmpTargetAim.set(targetCenter.x, targetCenter.y + 0.25, targetCenter.z);
+
+      tmpShotDir.subVectors(tmpTargetAim, tmpCopOrigin);
+      const dist = tmpShotDir.length();
+      if (dist < 1.0 || dist > 38.0) return;
+      tmpShotDir.divideScalar(dist);
+
+      tracerRaycaster.near = 0.2;
+      tracerRaycaster.far = dist - 0.5;
+      tracerRaycaster.set(tmpCopOrigin, tmpShotDir);
+      const wallHits = tracerRaycaster.intersectObjects(cameraObstacles, false);
+      const blockedByWall = wallHits.length > 0;
+      const travelDist = blockedByWall ? wallHits[0].distance : dist;
+
+      playSound('laser');
+
+      const mat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.95 });
+      const mesh = new THREE.Mesh(tracerGeo, mat);
+      mesh.position.copy(tmpCopOrigin).addScaledVector(tmpShotDir, Math.min(1.2, travelDist * 0.5));
+      mesh.lookAt(tmpTargetAim);
+      scene.add(mesh);
+
+      policeTracers.push({
+        mesh,
+        mat,
+        dir: tmpShotDir.clone(),
+        remainingDist: travelDist,
+        speed: 68.0
+      });
+
+      if (!blockedByWall) {
+        if (!currentCar) {
+          const dmg = 6 + Math.floor(Math.random() * 3); // 6..8 damage
+          setPigHP(pigHP - dmg);
+          cameraShake = Math.max(cameraShake, 0.14);
+        } else {
+          damageAndMaybeExplodeCar(currentCar, 5, false);
+        }
+      }
+    }
+
+    function updatePoliceTracers(dt) {
+      for (let i = policeTracers.length - 1; i >= 0; i--) {
+        const tr = policeTracers[i];
+        const step = tr.speed * dt;
+        tr.mesh.position.addScaledVector(tr.dir, step);
+        tr.remainingDist -= step;
+        if (tr.remainingDist <= 0) {
+          scene.remove(tr.mesh);
+          tr.mat.dispose();
+          policeTracers.splice(i, 1);
+        }
       }
     }
 
@@ -4967,7 +5641,8 @@
             ragdollTimer: 0,
             respawnTimer: 0,
             halfH,
-            isPolice: true
+            isPolice: true,
+            shootCooldown: 1.1 + k * 0.45
           };
 
           body.addEventListener('collide', (e) => {
@@ -5131,6 +5806,13 @@
             const diff = ((desiredYaw - ped.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
             ped.yaw += diff * Math.min(1, dt * 10);
           }
+          if (wantedStars >= 2 && dist < 34.0) {
+            ped.shootCooldown = (ped.shootCooldown || 1.2) - dt;
+            if (ped.shootCooldown <= 0) {
+              ped.shootCooldown = wantedStars === 3 ? 0.85 : 1.35;
+              firePoliceBulletAtPlayer(ped);
+            }
+          }
         } else {
           const wp = ped.route[ped.wpIndex];
           const dx = wp.x - ped.body.position.x;
@@ -5181,6 +5863,209 @@
     // =========================================================================
     // Pickup Blasters across Districts (Compact 1.5s pickup toast)
     // =========================================================================
+    
+    // =========================================================================
+    // Throwable Grenades / Dynamite System (2.5s Fuse + Cannon-es Blast)
+    // =========================================================================
+    let grenadeCount = 3;
+    const grenadePillEl = document.getElementById('grenade-pill');
+    const grenadeCountValEl = document.getElementById('grenade-count-val');
+    const btnGrenadeEl = document.getElementById('btn-grenade');
+
+    function updateGrenadeUI() {
+      if (grenadeCountValEl) grenadeCountValEl.textContent = String(grenadeCount);
+      if (grenadePillEl) grenadePillEl.classList.toggle('active', grenadeCount > 0);
+      if (btnGrenadeEl) btnGrenadeEl.classList.toggle('visible', grenadeCount > 0 && !currentCar);
+    }
+    updateGrenadeUI();
+
+    const grenadePickups = [];
+    const activeGrenades = [];
+    const GRENADE_PICKUP_COORDS = [
+      { x: -12.0, z: -16.0 },
+      { x: 16.0, z: -18.0 },
+      { x: -56.0, z: -31.0 },
+      { x: -140.0, z: 132.0 },
+      { x: 136.0, z: 136.0 }
+    ];
+
+    function createGrenadeMesh() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.1, roughness: 0.6 })
+      );
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10),
+        new THREE.MeshLambertMaterial({ color: 0x1e293b })
+      );
+      cap.position.y = 0.18;
+      const fuse = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, 0.14, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      fuse.position.y = 0.27;
+      g.add(body, cap, fuse);
+      return g;
+    }
+
+    function spawnGrenadePickups() {
+      const ringGeo = new THREE.RingGeometry(0.5, 0.75, 18);
+      for (const pt of GRENADE_PICKUP_COORDS) {
+        const group = new THREE.Group();
+        group.position.set(pt.x, 0.05, pt.z);
+        const ring = new THREE.Mesh(
+          ringGeo,
+          new THREE.MeshBasicMaterial({ color: 0x84cc16, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        const wrap = new THREE.Group();
+        wrap.position.y = 0.78;
+        const m = createGrenadeMesh();
+        m.scale.setScalar(1.45);
+        wrap.add(m);
+        group.add(ring, wrap);
+        scene.add(group);
+        grenadePickups.push({ x: pt.x, z: pt.z, group, wrap, respawnTimer: 0 });
+      }
+    }
+    spawnGrenadePickups();
+
+    let grenadeThrowCooldown = 0;
+    function throwGrenade() {
+      ensureAudio();
+      if (currentCar || isWasted || gameState !== 'PLAYING' || grenadeCount <= 0 || grenadeThrowCooldown > 0) return;
+
+      grenadeCount--;
+      grenadeThrowCooldown = 0.45;
+      updateGrenadeUI();
+      playJumpOink();
+
+      const dirX = Math.sin(pigYaw);
+      const dirZ = Math.cos(pigYaw);
+      const sx = playerBody.position.x + dirX * 0.9;
+      const sy = playerBody.position.y + 0.55;
+      const sz = playerBody.position.z + dirZ * 0.9;
+
+      const mesh = createGrenadeMesh();
+      mesh.position.set(sx, sy, sz);
+      scene.add(mesh);
+
+      const body = new CANNON.Body({
+        mass: 1.5,
+        material: matProp,
+        shape: new CANNON.Sphere(0.22),
+        position: new CANNON.Vec3(sx, sy, sz),
+        linearDamping: 0.15,
+        angularDamping: 0.25
+      });
+      body.velocity.set(dirX * 17.5, 10.5, dirZ * 17.5);
+      body.angularVelocity.set(6, 4, 8);
+      world.addBody(body);
+
+      activeGrenades.push({ mesh, body, fuse: 2.5 });
+    }
+
+    function detonateGrenadeAt(pos) {
+      triggerVisualBlastAt(pos, 1.3);
+      addWantedStars(1);
+      const R = 7.5;
+
+      for (const prop of dynamicProps) {
+        if (prop.removed) continue;
+        const d = prop.body.position.vsub(pos);
+        const dist = d.length();
+        if (dist < R && dist > 0.001) {
+          const falloff = 1 - dist / R;
+          d.scale(1 / dist, d);
+          prop.body.wakeUp();
+          const imp = (35 + 65 * falloff) * Math.min(prop.body.mass, 4.5) * 0.5;
+          prop.body.applyImpulse(new CANNON.Vec3(d.x * imp, (0.7 + falloff) * imp, d.z * imp));
+          if (!prop.scoredHit) {
+            prop.scoredHit = true;
+            addScore(25);
+            if (prop.type === 'crate') recordQuestEvent('crate_destroyed');
+          }
+          if (prop.type === 'barrel' && !prop.exploded) scheduleBarrelExplosion(prop, 0.05);
+        }
+      }
+
+      for (const ped of pedestrians) {
+        if (ped.body.position.distanceTo(pos) < R) {
+          launchPedestrianRagdoll(ped, pos, 74, true);
+        }
+      }
+
+      for (const car of vehicles) {
+        const d = car.body.position.vsub(pos);
+        const dist = d.length();
+        if (dist < R && dist > 0.001) {
+          const falloff = 1 - dist / R;
+          d.scale(1 / dist, d);
+          car.body.wakeUp();
+          car.body.applyImpulse(new CANNON.Vec3(d.x * (2400 + 2000 * falloff), 2800, d.z * (2400 + 2000 * falloff)));
+          damageAndMaybeExplodeCar(car, Math.round(75 * falloff + 25), true);
+        }
+      }
+
+      if (!currentCar && !isWasted) {
+        const pd = playerBody.position.vsub(pos);
+        const pDist = pd.length();
+        if (pDist < R && pDist > 0.001) {
+          const falloff = 1 - pDist / R;
+          pd.scale(1 / pDist, pd);
+          playerBody.wakeUp();
+          knockbackTimer = 0.35;
+          playerBody.velocity.x += pd.x * (12 + 14 * falloff);
+          playerBody.velocity.y = Math.max(playerBody.velocity.y, 9 + 9 * falloff);
+          playerBody.velocity.z += pd.z * (12 + 14 * falloff);
+          setPigHP(pigHP - Math.round(15 + 25 * falloff));
+        }
+      }
+    }
+
+    function updateGrenades(dt, nowSec) {
+      if (grenadeThrowCooldown > 0) grenadeThrowCooldown = Math.max(0, grenadeThrowCooldown - dt);
+
+      for (const gp of grenadePickups) {
+        if (gp.respawnTimer > 0) {
+          gp.respawnTimer -= dt;
+          if (gp.respawnTimer <= 0) gp.group.visible = true;
+          continue;
+        }
+        gp.wrap.rotation.y += dt * 2.4;
+        gp.wrap.position.y = 0.78 + Math.sin(nowSec * 3.2 + gp.x) * 0.14;
+
+        if (!currentCar && !isWasted) {
+          const d = Math.hypot(playerBody.position.x - gp.x, playerBody.position.z - gp.z);
+          if (d < 1.65) {
+            gp.respawnTimer = 18.0;
+            gp.group.visible = false;
+            grenadeCount += 3;
+            updateGrenadeUI();
+            playJumpOink();
+            showToast('Подобраны гранаты (+3 шт.)', 1500);
+          }
+        }
+      }
+
+      for (let i = activeGrenades.length - 1; i >= 0; i--) {
+        const ag = activeGrenades[i];
+        ag.fuse -= dt;
+        ag.mesh.position.copy(ag.body.position);
+        ag.mesh.quaternion.copy(ag.body.quaternion);
+
+        if (ag.fuse <= 0) {
+          const blastPos = ag.body.position.clone();
+          scene.remove(ag.mesh);
+          world.removeBody(ag.body);
+          activeGrenades.splice(i, 1);
+          detonateGrenadeAt(blastPos);
+        }
+      }
+    }
+
     const weaponPickups = [];
     const projectiles = [];
     let equippedWeapon = null;
@@ -6155,6 +7040,7 @@
       switchAnim('idle');
 
       footControlsEl.classList.add('hidden');
+      updateGrenadeUI();
       driveControlsEl.classList.add('active');
       btnTankFire.classList.toggle('visible', Boolean(car.spec.isTank));
       btnContext.classList.remove('visible');
@@ -6200,6 +7086,7 @@
       stopEngineLoop();
       driveControlsEl.classList.remove('active');
       footControlsEl.classList.remove('hidden');
+      updateGrenadeUI();
     }
 
     function doSleepOnBed() {
@@ -6219,6 +7106,13 @@
       showToast('Ускорение бега на 10 сек', 1500);
     }
 
+    function doEatTableSnack() {
+      playJumpOink();
+      setPigHP(pigHP + 30);
+      addScore(50);
+      showToast('Съел арбуз и бургер! +30 HP и +50 очков', 1800);
+    }
+
     function triggerContextAction() {
       ensureAudio();
       if (!activeContextAction) return;
@@ -6226,6 +7120,7 @@
       else if (activeContextAction.type === 'quest') openGrandpaQuestDialog();
       else if (activeContextAction.type === 'sleep') doSleepOnBed();
       else if (activeContextAction.type === 'eat') doEatFromFridge();
+      else if (activeContextAction.type === 'eat_table') doEatTableSnack();
     }
 
     function updateContextPrompt() {
@@ -6259,6 +7154,8 @@
         nextAction = { type: 'sleep', target: null };
       } else if (Math.hypot(homeInteractables.fridgePos.x - px, homeInteractables.fridgePos.z - pz) < 2.7) {
         nextAction = { type: 'eat', target: null };
+      } else if (Math.hypot(homeInteractables.tableFoodPos.x - px, homeInteractables.tableFoodPos.z - pz) < 2.5) {
+        nextAction = { type: 'eat_table', target: null };
       }
 
       if (!nextAction) {
@@ -6285,6 +7182,10 @@
           ctxIconEl.innerHTML = SVG_ICONS.bed;
           ctxLabelEl.textContent = 'ПОСПАТЬ';
           btnContext.classList.add('sleep-mode');
+        } else if (nextAction.type === 'eat_table') {
+          ctxIconEl.innerHTML = SVG_ICONS.food;
+          ctxLabelEl.textContent = 'СЪЕСТЬ';
+          btnContext.classList.add('eat-mode');
         } else {
           ctxIconEl.innerHTML = SVG_ICONS.food;
           ctxLabelEl.textContent = 'ПОЕСТЬ';
@@ -6499,6 +7400,8 @@
       } else if (e.code === 'KeyF' || e.code === 'KeyE') {
         if (currentCar) exitCar();
         else triggerContextAction();
+      } else if (e.code === 'KeyG') {
+        throwGrenade();
       } else if (e.code === 'KeyQ') {
         if (currentCar && currentCar.spec.isTank) fireTankCannon();
         else fireWeapon();
@@ -6576,6 +7479,7 @@
     bindTapButton(btnJump, triggerJump);
     bindTapButton(btnRam, triggerRam);
     bindTapButton(btnFire, fireWeapon);
+    bindTapButton(btnGrenadeEl, throwGrenade);
     bindTapButton(btnTankFire, fireTankCannon);
     bindTapButton(btnContext, triggerContextAction);
     bindTapButton(btnExitCar, exitCar);
@@ -6703,6 +7607,21 @@
     const tmpCarUp = new CANNON.Vec3();
     const tmpLocalEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
+
+    const stuntBannerEl = document.getElementById('stunt-banner');
+    const stuntBannerTitleEl = document.getElementById('stunt-banner-title');
+    const stuntBannerSubEl = document.getElementById('stunt-banner-sub');
+    let stuntBannerTimer = null;
+
+    function showStuntBanner(title, subtitle) {
+      if (!stuntBannerEl) return;
+      stuntBannerTitleEl.textContent = title;
+      stuntBannerSubEl.textContent = subtitle;
+      stuntBannerEl.classList.add('show');
+      clearTimeout(stuntBannerTimer);
+      stuntBannerTimer = setTimeout(() => stuntBannerEl.classList.remove('show'), 2300);
+    }
+
     function updateVehicles(dt) {
       const playerSteerLeft = driveState.left || keys['KeyA'] || keys['ArrowLeft'];
       const playerSteerRight = driveState.right || keys['KeyD'] || keys['ArrowRight'];
@@ -6717,26 +7636,115 @@
         const b = car.body;
         const isDriven = car === currentCar;
         const isChasing = car.isPursuitUnit && !isDriven && wantedStars > 0;
+        const isTraffic = Boolean(car.trafficRoute) && !isDriven && !isChasing;
 
         b.quaternion.vmult(new CANNON.Vec3(0, 0, 1), tmpCarForward);
         b.quaternion.vmult(new CANNON.Vec3(1, 0, 0), tmpCarRight);
         b.quaternion.vmult(new CANNON.Vec3(0, 1, 0), tmpCarUp);
 
-        const grounded = b.position.y < car.cogHeight + 0.65;
+        // Vehicle is considered airborne when above cogHeight + 0.85
+        const grounded = b.position.y <= car.cogHeight + 0.85;
 
-        // Self-righting stabilization so vehicles glide cleanly up ramps without flipping
-        if (tmpCarUp.y < 0.995) {
-          b.angularVelocity.x += tmpCarUp.z * 18 * dt;
-          b.angularVelocity.z += -tmpCarUp.x * 18 * dt;
-        }
-        if ((isDriven || isChasing) && tmpCarUp.y < 0.25) {
-          tmpLocalEuler.setFromQuaternion(new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w), 'YXZ');
-          b.quaternion.setFromEuler(0, tmpLocalEuler.y, 0);
-          b.angularVelocity.set(0, 0, 0);
-          b.position.y += 0.6;
+        // 1. Free Airborne Frontflip / Backflip & Barrel Rolls + Stunt Jump Tracker!
+        if (!grounded) {
+          if (!car.airborne) {
+            car.airborne = true;
+            car.airStartPos.set(b.position.x, b.position.y, b.position.z);
+            car.airMaxHeight = b.position.y;
+            car.airPitchAccum = 0;
+            car.airRollAccum = 0;
+          } else if (b.position.y > car.airMaxHeight) {
+            car.airMaxHeight = b.position.y;
+          }
+
+          if (isDriven) {
+            b.wakeUp();
+            const flipRate = 4.6;
+            const rollRate = 5.0;
+
+            // GAS -> Frontflip (+pitch around local right axis); BRAKE -> Backflip (-pitch)
+            const pitchInput = (playerGas ? 1 : 0) - (playerBrake ? 1 : 0);
+            // LEFT / RIGHT -> Barrel roll around longitudinal forward axis
+            const rollInput = (playerSteerRight ? 1 : 0) - (playerSteerLeft ? 1 : 0);
+
+            if (pitchInput !== 0 || rollInput !== 0) {
+              const targetPitchAng = pitchInput * flipRate;
+              const targetRollAng = rollInput * rollRate;
+              b.angularVelocity.set(
+                tmpCarRight.x * targetPitchAng + tmpCarForward.x * targetRollAng,
+                tmpCarRight.y * targetPitchAng + tmpCarForward.y * targetRollAng,
+                tmpCarRight.z * targetPitchAng + tmpCarForward.z * targetRollAng
+              );
+              car.airPitchAccum += Math.abs(targetPitchAng) * dt;
+              car.airRollAccum += Math.abs(targetRollAng) * dt;
+            } else {
+              const localPitchSpin = b.angularVelocity.x * tmpCarRight.x + b.angularVelocity.y * tmpCarRight.y + b.angularVelocity.z * tmpCarRight.z;
+              const localRollSpin = b.angularVelocity.x * tmpCarForward.x + b.angularVelocity.y * tmpCarForward.y + b.angularVelocity.z * tmpCarForward.z;
+              car.airPitchAccum += Math.abs(localPitchSpin) * dt;
+              car.airRollAccum += Math.abs(localRollSpin) * dt;
+            }
+          }
+        } else {
+          // Landed back on ground: evaluate Stunt Jump & 360 Flip / Barrel Roll!
+          if (car.airborne) {
+            car.airborne = false;
+            if (isDriven) {
+              const jumpDist = Math.hypot(b.position.x - car.airStartPos.x, b.position.z - car.airStartPos.z);
+              const jumpHeight = car.airMaxHeight - car.cogHeight;
+              const didFullFlip = (car.airPitchAccum >= 5.2 || car.airRollAccum >= 5.2) && tmpCarUp.y > 0.6;
+              const didCrazyStunt = jumpDist > 12.0 || jumpHeight > 3.5;
+
+              if (didFullFlip && didCrazyStunt) {
+                addScore(500);
+                spawnCoinChaosBurst(b.position);
+                playJumpOink();
+                recordQuestEvent('stunt_completed');
+                showStuntBanner('БЕЗУМНЫЙ ТРЮК + САЛЬТО! +500', `Полёт: ${Math.round(jumpDist)} м • Высота: ${jumpHeight.toFixed(1)} м`);
+              } else if (didFullFlip) {
+                addScore(300);
+                spawnCoinChaosBurst(b.position);
+                playJumpOink();
+                recordQuestEvent('stunt_completed');
+                showStuntBanner('САЛЬТО! +300 ОЧКОВ', 'Чистое приземление на колёса!');
+              } else if (didCrazyStunt) {
+                addScore(200);
+                playJumpOink();
+                recordQuestEvent('stunt_completed');
+                showStuntBanner('БЕЗУМНЫЙ ТРЮК! +200', `Полёт: ${Math.round(jumpDist)} м • Высота: ${jumpHeight.toFixed(1)} м`);
+              }
+            }
+            car.airPitchAccum = 0;
+            car.airRollAccum = 0;
+          }
+
+          // Gentle self-righting ONLY when grounded and nearly upright
+          if (tmpCarUp.y > 0.45 && tmpCarUp.y < 0.995) {
+            b.angularVelocity.x += tmpCarUp.z * 14 * dt;
+            b.angularVelocity.z += -tmpCarUp.x * 14 * dt;
+          }
         }
 
-        // Full 3D nose direction (preserves upward pitch when climbing stunt ramps!)
+        // 2. Smart Roof Auto-Flip after 2.5 seconds when landed upside-down or on side
+        if ((grounded || b.velocity.length() < 3.5) && tmpCarUp.y < 0.35) {
+          car.upsideDownTimer += dt;
+          if (car.upsideDownTimer >= 2.5) {
+            tmpLocalEuler.setFromQuaternion(
+              new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w),
+              'YXZ'
+            );
+            b.position.y += 1.1;
+            b.velocity.y = 5.5;
+            b.quaternion.setFromEuler(0, tmpLocalEuler.y, 0);
+            b.angularVelocity.set(0, 0, 0);
+            car.upsideDownTimer = 0;
+            if (isDriven) {
+              showToast('Машина перевёрнута на колёса!', 1600);
+            }
+          }
+        } else if (tmpCarUp.y >= 0.35) {
+          car.upsideDownTimer = 0;
+        }
+
         const noseDir = tmpCarForward.clone();
         if (noseDir.lengthSquared() > 1e-4) noseDir.normalize();
 
@@ -6748,8 +7756,8 @@
         const forwardSpeed = b.velocity.x * horizForward.x + b.velocity.z * horizForward.z;
         const lateralSpeed = b.velocity.x * horizRight.x + b.velocity.z * horizRight.z;
 
-        if (grounded) {
-          const grip = (isDriven || isChasing) ? 11.0 : 6.5;
+        if (grounded && tmpCarUp.y > 0.35) {
+          const grip = (isDriven || isChasing || isTraffic) ? 11.0 : 6.0;
           const latKill = Math.min(1, dt * grip);
           b.velocity.x -= horizRight.x * lateralSpeed * latKill;
           b.velocity.z -= horizRight.z * lateralSpeed * latKill;
@@ -6758,7 +7766,7 @@
         if (isDriven) {
           b.wakeUp();
           let targetForwardSpeed = forwardSpeed;
-          if (grounded) {
+          if (grounded && tmpCarUp.y > 0.35) {
             if (playerGas) {
               targetForwardSpeed = Math.min(car.spec.maxSpeed, forwardSpeed + car.spec.accel * dt);
             } else if (playerBrake) {
@@ -6769,8 +7777,6 @@
               if (Math.abs(targetForwardSpeed) < 0.1) targetForwardSpeed = 0;
             }
 
-            // Set velocity directly along the vehicle's nose vector (up to 28 units/sec)
-            // so cars never stall and launch smoothly off stunt ramps!
             b.velocity.x = noseDir.x * targetForwardSpeed;
             b.velocity.z = noseDir.z * targetForwardSpeed;
             if (noseDir.y > 0.05 && targetForwardSpeed > 2.0) {
@@ -6792,12 +7798,17 @@
           }
 
           speedValEl.textContent = String(Math.round(Math.abs(forwardSpeed) * 3.6));
-          if (soundEnabled && !sfxEngine.paused) {
+          if (soundEnabled) {
             const speedNorm = Math.min(1, Math.abs(forwardSpeed) / Math.max(1, car.spec.maxSpeed));
-            sfxEngine.playbackRate = 0.9 + speedNorm * 0.6;
+            const targetRate = 0.9 + speedNorm * 0.6;
+            if (engineWebNode && audioCtx) {
+              engineWebNode.playbackRate.setTargetAtTime(targetRate, audioCtx.currentTime, 0.04);
+            } else if (!sfxEngine.paused) {
+              sfxEngine.playbackRate = targetRate;
+            }
           }
 
-          if (cameraTouchId === null && !isMouseDragging && Math.abs(forwardSpeed) > 2.0) {
+          if (cameraTouchId === null && !isMouseDragging && Math.abs(forwardSpeed) > 2.0 && grounded) {
             const desiredCamYaw = Math.atan2(-horizForward.x, -horizForward.z);
             const diff = ((desiredCamYaw - targetCameraYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
             targetCameraYaw += diff * Math.min(1, dt * 2.2);
@@ -6808,7 +7819,7 @@
           const toTargetZ = targetPos.z - b.position.z;
           const dist = Math.hypot(toTargetX, toTargetZ);
 
-          if (dist > 0.5 && grounded) {
+          if (dist > 0.5 && grounded && tmpCarUp.y > 0.35) {
             const nx = toTargetX / dist;
             const nz = toTargetZ / dist;
 
@@ -6823,6 +7834,38 @@
 
             if (Math.abs(targetSpd) > 10 && Math.random() < 0.25) {
               spawnFootDust(b.position.x - horizForward.x * 1.6, 0.15, b.position.z - horizForward.z * 1.6, 1.0);
+            }
+          }
+        } else if (isTraffic) {
+          b.wakeUp();
+          if (grounded && tmpCarUp.y > 0.35) {
+            const wp = car.trafficRoute[car.trafficWpIndex];
+            const dx = wp.x - b.position.x;
+            const dz = wp.z - b.position.z;
+            const distWp = Math.hypot(dx, dz);
+
+            if (distWp < 4.5) {
+              car.trafficWpIndex = (car.trafficWpIndex + 1) % car.trafficRoute.length;
+            } else {
+              const nx = dx / distWp;
+              const nz = dz / distWp;
+              const crossY = horizForward.z * nx - horizForward.x * nz;
+              const steerAI = THREE.MathUtils.clamp(crossY * 2.5, -1, 1);
+
+              const toPlayerX = targetPos.x - b.position.x;
+              const toPlayerZ = targetPos.z - b.position.z;
+              const distPlayer = Math.hypot(toPlayerX, toPlayerZ);
+              const dotPlayer = distPlayer > 0.01 ? (horizForward.x * (toPlayerX / distPlayer) + horizForward.z * (toPlayerZ / distPlayer)) : 0;
+              const obstacleAhead = distPlayer < 9.5 && dotPlayer > 0.65;
+
+              const cruiseSpd = obstacleAhead ? 0 : 12.5;
+              const targetSpd = obstacleAhead
+                ? Math.max(0, forwardSpeed - 28 * dt)
+                : Math.min(cruiseSpd, forwardSpeed + 16 * dt);
+
+              b.velocity.x = noseDir.x * targetSpd;
+              b.velocity.z = noseDir.z * targetSpd;
+              b.angularVelocity.y = steerAI * 2.2;
             }
           }
         } else if (grounded) {
@@ -7139,7 +8182,57 @@
       }
     }
 
+    
+    // =========================================================================
+    // Android APK (RuStore) Lifecycle, Fullscreen & Daily Login Bonus
+    // =========================================================================
+    const STORAGE_KEY_DAILY = 'dude_theft_pig_daily_v3';
+
+    function checkDailyLoginBonus() {
+      try {
+        const now = new Date();
+        const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const lastClaimed = localStorage.getItem(STORAGE_KEY_DAILY);
+        if (lastClaimed !== todayKey) {
+          localStorage.setItem(STORAGE_KEY_DAILY, todayKey);
+          chaosScore += 250;
+          updateScoreDisplays();
+          saveSkinProgress();
+          setTimeout(() => {
+            showToast('Ежедневный бонус за вход: +250 очков хаоса!', 2600);
+          }, 500);
+        }
+      } catch (_) {}
+    }
+    checkDailyLoginBonus();
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopSirenLoop();
+        stopEngineLoop();
+        resetJoystick();
+        if (gameState === 'PLAYING') {
+          enterPauseState();
+        }
+      }
+    });
+
+    function requestAndroidLandscapeFullscreen() {
+      try {
+        const docEl = document.documentElement;
+        if (!document.fullscreenElement && docEl && docEl.requestFullscreen) {
+          docEl.requestFullscreen().catch(() => {});
+        }
+      } catch (_) {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch (_) {}
+    }
+
     function enterPlayingState() {
+      requestAndroidLandscapeFullscreen();
       gameState = 'PLAYING';
       mainMenuOverlay.classList.remove('active');
       skinsModal.classList.remove('active');
@@ -7366,13 +8459,22 @@
     function animate() {
       requestAnimationFrame(animate);
 
-      const deltaTime = Math.min(clock.getDelta(), 0.05);
+      const rawDelta = Math.min(clock.getDelta(), 0.05);
       const nowSec = performance.now() * 0.001;
 
       if (gameState === 'PAUSED') {
         renderer.render(scene, camera);
         return;
       }
+
+      if (isWasted) {
+        wastedTimer -= rawDelta;
+        if (wastedTimer <= 0) {
+          completeWastedRespawn();
+        }
+      }
+
+      const deltaTime = rawDelta * timeScale;
 
       sirenPhase += deltaTime;
 
@@ -7525,6 +8627,9 @@
       updateVehicles(deltaTime);
       updatePedestrians(deltaTime);
       updateCoinBursts(deltaTime);
+      updateGroundCoins(deltaTime);
+      updateGrenades(deltaTime, nowSec);
+      updatePoliceTracers(deltaTime);
       updateProjectiles(deltaTime);
       updateExplosions(deltaTime);
       updateDust(deltaTime);
@@ -7601,6 +8706,12 @@
         playerGrounded = checkPlayerGrounded();
         if (playerGrounded && !wasGrounded) {
           jumpSquashTimer = 0.18;
+          const impactVy = -playerBody.velocity.y;
+          if (impactVy > 22.0 && !isWasted) {
+            const fallDmg = Math.round((impactVy - 20.0) * 4.5);
+            setPigHP(pigHP - fallDmg);
+            cameraShake = Math.max(cameraShake, 0.25);
+          }
         }
         wasGrounded = playerGrounded;
 
